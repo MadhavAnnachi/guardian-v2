@@ -40,3 +40,42 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# --- Guardian v2 ---
+node_modules/
+bridge/node_modules/
+
+# Unity (unity/GuardianXR)
+/unity/**/[Ll]ibrary/
+/unity/**/[Tt]emp/
+/unity/**/[Oo]bj/
+/unity/**/[Bb]uild/
+/unity/**/[Bb]uilds/
+/unity/**/[Ll]ogs/
+/unity/**/[Uu]ser[Ss]ettings/
+/unity/**/MemoryCaptures/
+/unity/**/*.csproj
+/unity/**/*.sln
+/unity/**/*.slnx
+/unity/**/*.apk
+/unity/**/*.aab
+/unity/**/*.unityproj
+/unity/**/*.pidb
+/unity/**/*.booproj
+/unity/**/*.userprefs
+/unity/**/*.tmp
+/unity/**/.vs/
+/unity/**/.vscode/
+/unity/**/crashlytics-buildid.txt
+/unity/**/sysinfo.txt
+/unity/**/ProjectSettings/Packages/com.unity.probuilder/
+
+# dotnet test harness for pure-C# core
+/unity/GuardianXR.CoreTests/bin/
+/unity/GuardianXR.CoreTests/obj/
+
+# Signing / secrets
+*.keystore
+*.jks
+*.p12
+*.key

@@ -1,0 +1,24 @@
+{
+  "name": "guardian-v2-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Guardian v2 laptop bridge: Unity WebSocket JSON <-> Guardian v1 QNX UDP (GUQ1/GUR1) or offline mock",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "start:mock": "tsx src/main.ts --mode mock",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "e2e:v1host": "tsx scripts/e2e-v1-host.ts"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
