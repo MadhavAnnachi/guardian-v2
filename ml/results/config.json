@@ -1,0 +1,105 @@
+{
+  "seed": 20261210,
+  "steps": 1500,
+  "pid_tuning": "log grid 10x8x8 + 2x125 local refinement on 2 fixed tuning batches",
+  "lr": 0.0005,
+  "batch": 512,
+  "T": 500,
+  "loss_weights": {
+    "track": 1.0,
+    "overshoot": 4.0,
+    "smooth": 0.2,
+    "force": 0.001,
+    "resid": 0.01
+  },
+  "force_max": 2.0,
+  "train_impairments": [
+    {
+      "delay_ms": 0.0,
+      "jitter_ms": 10.0,
+      "loss": 0.01,
+      "dropout_at_s": null,
+      "start_s": 0.0
+    },
+    {
+      "delay_ms": 50.0,
+      "jitter_ms": 10.0,
+      "loss": 0.01,
+      "dropout_at_s": null,
+      "start_s": 0.0
+    },
+    {
+      "delay_ms": 100.0,
+      "jitter_ms": 10.0,
+      "loss": 0.01,
+      "dropout_at_s": null,
+      "start_s": 0.0
+    },
+    {
+      "delay_ms": 150.0,
+      "jitter_ms": 10.0,
+      "loss": 0.01,
+      "dropout_at_s": null,
+      "start_s": 0.0
+    },
+    {
+      "delay_ms": 200.0,
+      "jitter_ms": 10.0,
+      "loss": 0.01,
+      "dropout_at_s": null,
+      "start_s": 0.0
+    }
+  ],
+  "train_ranges": {
+    "mass": [
+      0.08,
+      0.2
+    ],
+    "damping": [
+      0.3,
+      1.5
+    ],
+    "stiffness": [
+      50.0,
+      400.0
+    ],
+    "wall": [
+      0.3,
+      0.6
+    ],
+    "gain": [
+      6.0,
+      14.0
+    ],
+    "tau_s": [
+      0.008,
+      0.04
+    ],
+    "disturbance": [
+      -0.8,
+      0.8
+    ]
+  },
+  "features": [
+    "x",
+    "v",
+    "r_seen",
+    "err",
+    "u_prev_applied",
+    "age_s",
+    "u_pid"
+  ],
+  "pid_gains": [
+    6.659521102905273,
+    0.9722262024879456,
+    0.581211507320404
+  ],
+  "pid_val_loss": 0.006245788186788559,
+  "guardian_val_loss": 0.006231369450688362,
+  "best_step": 450,
+  "devices": [
+    "cuda:0"
+  ],
+  "jax_version": "0.12.0.1",
+  "wall_time_s": 156.1672420501709
+}

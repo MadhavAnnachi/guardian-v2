@@ -91,3 +91,6 @@ unity/GuardianXR/build/
 unity/GuardianXR/*.slnx
 unity/GuardianXR/.utmp/
 unity/GuardianXR/.vscode/
+
+# ML run logs (results are in the json/md files)
+ml/results/*.log

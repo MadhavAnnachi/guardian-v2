@@ -1,0 +1,16 @@
+{
+  "gradient_tuned_gains": [
+    6.659521102905273,
+    0.9722262024879456,
+    0.581211507320404
+  ],
+  "gradient_tuned_loss": 0.0064746185671538115,
+  "grid_best_gains": [
+    6.349604207872799,
+    0.8555590400427144,
+    0.5388379882540387
+  ],
+  "grid_best_loss": 0.006463404977694154,
+  "grid_points": 765,
+  "gradient_tuned_is_at_least_as_good": false
+}

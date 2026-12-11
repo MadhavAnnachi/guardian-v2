@@ -1,0 +1,1254 @@
+{
+  "heldout_in_distribution/delay_0ms": {
+    "A": {
+      "rms_vs_operator_target": 0.06339538097381592,
+      "rms_vs_received_target": 0.056990016251802444,
+      "max_overshoot_mean": 0.019531982019543648,
+      "max_overshoot_p95": 0.07629465311765671,
+      "settling_time_s": 0.2260711630377058,
+      "unsettled_segments": "315/1883",
+      "saturation_frac": 0.047052734375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 3.775376319885254
+    },
+    "B": {
+      "rms_vs_operator_target": 0.06963065266609192,
+      "rms_vs_received_target": 0.06354167312383652,
+      "max_overshoot_mean": 0.020155316218733788,
+      "max_overshoot_p95": 0.07477550208568573,
+      "settling_time_s": 0.23821561338289965,
+      "unsettled_segments": "326/1883",
+      "saturation_frac": 0.04759765625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 3.795083999633789
+    },
+    "G": {
+      "rms_vs_operator_target": 0.06944800168275833,
+      "rms_vs_received_target": 0.06336306035518646,
+      "max_overshoot_mean": 0.01989002525806427,
+      "max_overshoot_p95": 0.08142602443695068,
+      "settling_time_s": 0.23813064259160918,
+      "unsettled_segments": "323/1883",
+      "saturation_frac": 0.046966796875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.006240543909370899,
+      "peak_contact_force_mean": 3.8165645599365234
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -0.0001826550142141059,
+      "paired_rms_diff_ci95": [
+        -0.0003465641930233687,
+        -6.380318518495187e-05
+      ],
+      "G_better_frac": 0.740234375
+    }
+  },
+  "heldout_in_distribution/delay_50ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7431752681732178,
+      "rms_vs_received_target": 0.7409375905990601,
+      "max_overshoot_mean": 1.2869977951049805,
+      "max_overshoot_p95": 3.2023184299468994,
+      "settling_time_s": 0.6326117111995452,
+      "unsettled_segments": "1713/1759",
+      "saturation_frac": 0.81237109375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 46.69989013671875
+    },
+    "B": {
+      "rms_vs_operator_target": 0.0903712809085846,
+      "rms_vs_received_target": 0.06562475860118866,
+      "max_overshoot_mean": 0.025358574464917183,
+      "max_overshoot_p95": 0.10790365934371948,
+      "settling_time_s": 0.27675497441728253,
+      "unsettled_segments": "319/1759",
+      "saturation_frac": 0.052146484375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 4.056839942932129
+    },
+    "G": {
+      "rms_vs_operator_target": 0.09029872715473175,
+      "rms_vs_received_target": 0.06555917859077454,
+      "max_overshoot_mean": 0.02527281455695629,
+      "max_overshoot_p95": 0.10815782099962234,
+      "settling_time_s": 0.2769300739056282,
+      "unsettled_segments": "324/1759",
+      "saturation_frac": 0.052232421875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0055671390146017075,
+      "peak_contact_force_mean": 4.089207649230957
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -7.256222306750715e-05,
+      "paired_rms_diff_ci95": [
+        -0.00016479661280754954,
+        -7.854079740354791e-06
+      ],
+      "G_better_frac": 0.76953125
+    }
+  },
+  "heldout_in_distribution/delay_100ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7180852890014648,
+      "rms_vs_received_target": 0.7100054025650024,
+      "max_overshoot_mean": 1.3410440683364868,
+      "max_overshoot_p95": 3.0246238708496094,
+      "settling_time_s": 0.6249899665551839,
+      "unsettled_segments": "1729/1794",
+      "saturation_frac": 0.771546875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 49.7822151184082
+    },
+    "B": {
+      "rms_vs_operator_target": 0.10471557080745697,
+      "rms_vs_received_target": 0.06397311389446259,
+      "max_overshoot_mean": 0.011848973110318184,
+      "max_overshoot_p95": 0.024373162537813187,
+      "settling_time_s": 0.3086421404682274,
+      "unsettled_segments": "366/1794",
+      "saturation_frac": 0.02990625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 3.040696620941162
+    },
+    "G": {
+      "rms_vs_operator_target": 0.10464822500944138,
+      "rms_vs_received_target": 0.06391200423240662,
+      "max_overshoot_mean": 0.012050265446305275,
+      "max_overshoot_p95": 0.02501741610467434,
+      "settling_time_s": 0.3091103678929766,
+      "unsettled_segments": "366/1794",
+      "saturation_frac": 0.029734375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.004789302125573158,
+      "peak_contact_force_mean": 3.0688459873199463
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -6.73482718411833e-05,
+      "paired_rms_diff_ci95": [
+        -0.00010875584121095017,
+        -4.5555199903901666e-05
+      ],
+      "G_better_frac": 0.76953125
+    }
+  },
+  "heldout_in_distribution/delay_150ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7708576917648315,
+      "rms_vs_received_target": 0.7574673891067505,
+      "max_overshoot_mean": 1.59022855758667,
+      "max_overshoot_p95": 3.2500338554382324,
+      "settling_time_s": 0.6363780554046714,
+      "unsettled_segments": "1772/1841",
+      "saturation_frac": 0.7397109375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 51.34046173095703
+    },
+    "B": {
+      "rms_vs_operator_target": 0.1240948885679245,
+      "rms_vs_received_target": 0.07082846015691757,
+      "max_overshoot_mean": 0.015538379549980164,
+      "max_overshoot_p95": 0.037206657230854034,
+      "settling_time_s": 0.3786116241173275,
+      "unsettled_segments": "468/1841",
+      "saturation_frac": 0.03469140625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 2.9253640174865723
+    },
+    "G": {
+      "rms_vs_operator_target": 0.12404939532279968,
+      "rms_vs_received_target": 0.07079276442527771,
+      "max_overshoot_mean": 0.015633154660463333,
+      "max_overshoot_p95": 0.0373641736805439,
+      "settling_time_s": 0.3795263443780554,
+      "unsettled_segments": "472/1841",
+      "saturation_frac": 0.034716796875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.004003059584647417,
+      "peak_contact_force_mean": 2.9508275985717773
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -4.549901495920494e-05,
+      "paired_rms_diff_ci95": [
+        -5.182335007702932e-05,
+        -3.903602555510588e-05
+      ],
+      "G_better_frac": 0.74609375
+    }
+  },
+  "heldout_in_distribution/delay_200ms": {
+    "A": {
+      "rms_vs_operator_target": 0.9987495541572571,
+      "rms_vs_received_target": 0.9830020666122437,
+      "max_overshoot_mean": 2.1543920040130615,
+      "max_overshoot_p95": 4.132318496704102,
+      "settling_time_s": 0.6256929729729731,
+      "unsettled_segments": "1788/1850",
+      "saturation_frac": 0.734203125,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 52.882328033447266
+    },
+    "B": {
+      "rms_vs_operator_target": 0.15754234790802002,
+      "rms_vs_received_target": 0.1056441217660904,
+      "max_overshoot_mean": 0.054364293813705444,
+      "max_overshoot_p95": 0.07670290768146515,
+      "settling_time_s": 0.536784864864865,
+      "unsettled_segments": "1164/1850",
+      "saturation_frac": 0.10220703125,
+      "disarmed_frac": 0.012369140982627869,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 2.515561103820801
+    },
+    "G": {
+      "rms_vs_operator_target": 0.1574907898902893,
+      "rms_vs_received_target": 0.10561136901378632,
+      "max_overshoot_mean": 0.054426416754722595,
+      "max_overshoot_p95": 0.07646456360816956,
+      "settling_time_s": 0.5365967567567568,
+      "unsettled_segments": "1160/1850",
+      "saturation_frac": 0.102298828125,
+      "disarmed_frac": 0.012369140982627869,
+      "mean_abs_residual": 0.0033515281975269318,
+      "peak_contact_force_mean": 2.5322656631469727
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -5.1554008678067476e-05,
+      "paired_rms_diff_ci95": [
+        -5.92818578297738e-05,
+        -4.376024298835546e-05
+      ],
+      "G_better_frac": 0.740234375
+    }
+  },
+  "heldout_in_distribution/armed_then_delay_300ms_at_1s": {
+    "A": {
+      "rms_vs_operator_target": 1.5336294174194336,
+      "rms_vs_received_target": 1.516750454902649,
+      "max_overshoot_mean": 3.2037129402160645,
+      "max_overshoot_p95": 6.537989616394043,
+      "settling_time_s": 0.6272881355932204,
+      "unsettled_segments": "1820/1888",
+      "saturation_frac": 0.70698046875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 54.62059020996094
+    },
+    "B": {
+      "rms_vs_operator_target": 0.4250134825706482,
+      "rms_vs_received_target": 0.41909754276275635,
+      "max_overshoot_mean": 0.6381164789199829,
+      "max_overshoot_p95": 2.432925224304199,
+      "settling_time_s": 0.5766610169491526,
+      "unsettled_segments": "1669/1888",
+      "saturation_frac": 0.48119140625,
+      "disarmed_frac": 0.692019522190094,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 2.2928991317749023
+    },
+    "G": {
+      "rms_vs_operator_target": 0.4250296950340271,
+      "rms_vs_received_target": 0.41911959648132324,
+      "max_overshoot_mean": 0.6381889581680298,
+      "max_overshoot_p95": 2.433163642883301,
+      "settling_time_s": 0.5764830508474577,
+      "unsettled_segments": "1669/1888",
+      "saturation_frac": 0.480958984375,
+      "disarmed_frac": 0.692019522190094,
+      "mean_abs_residual": 0.0037739628460258245,
+      "peak_contact_force_mean": 2.3011441230773926
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": 1.6179867088794708e-05,
+      "paired_rms_diff_ci95": [
+        -0.00010464958177180961,
+        0.00019703598809428513
+      ],
+      "G_better_frac": 0.595703125
+    }
+  },
+  "heldout_in_distribution/dropout_at_1.5s": {
+    "A": {
+      "note": "N/A: baseline A model does not route feedback through the packet stream"
+    },
+    "B": {
+      "rms_vs_operator_target": 0.32802221179008484,
+      "rms_vs_received_target": 0.29802533984184265,
+      "max_overshoot_mean": 0.22230154275894165,
+      "max_overshoot_p95": 1.337978720664978,
+      "settling_time_s": 0.5155915721231767,
+      "unsettled_segments": "1414/1851",
+      "saturation_frac": 0.371810546875,
+      "disarmed_frac": 0.5670586228370667,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 3.125441312789917
+    },
+    "G": {
+      "rms_vs_operator_target": 0.32857733964920044,
+      "rms_vs_received_target": 0.29860401153564453,
+      "max_overshoot_mean": 0.22354215383529663,
+      "max_overshoot_p95": 1.3380672931671143,
+      "settling_time_s": 0.5158271204754187,
+      "unsettled_segments": "1417/1851",
+      "saturation_frac": 0.37222265625,
+      "disarmed_frac": 0.5670586228370667,
+      "mean_abs_residual": 0.003340185387060046,
+      "peak_contact_force_mean": 3.154641628265381
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": 0.0005551133072003722,
+      "paired_rms_diff_ci95": [
+        -0.00010776463022921234,
+        0.0017965307924896479
+      ],
+      "G_better_frac": 0.583984375
+    }
+  },
+  "heldout_shifted_plant/delay_0ms": {
+    "A": {
+      "rms_vs_operator_target": 0.07989388704299927,
+      "rms_vs_received_target": 0.07448818534612656,
+      "max_overshoot_mean": 0.07315792888402939,
+      "max_overshoot_p95": 0.2324409931898117,
+      "settling_time_s": 0.3624208333333333,
+      "unsettled_segments": "568/1920",
+      "saturation_frac": 0.0951953125,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 10.599010467529297
+    },
+    "B": {
+      "rms_vs_operator_target": 0.0852418914437294,
+      "rms_vs_received_target": 0.08000035583972931,
+      "max_overshoot_mean": 0.07279399037361145,
+      "max_overshoot_p95": 0.21718482673168182,
+      "settling_time_s": 0.37127916666666666,
+      "unsettled_segments": "591/1920",
+      "saturation_frac": 0.0959296875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 10.545513153076172
+    },
+    "G": {
+      "rms_vs_operator_target": 0.0852351188659668,
+      "rms_vs_received_target": 0.08000043779611588,
+      "max_overshoot_mean": 0.07281604409217834,
+      "max_overshoot_p95": 0.2227638065814972,
+      "settling_time_s": 0.37391666666666673,
+      "unsettled_segments": "595/1920",
+      "saturation_frac": 0.096609375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0061935922130942345,
+      "peak_contact_force_mean": 10.609396934509277
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -6.771271728212014e-06,
+      "paired_rms_diff_ci95": [
+        -5.081539347884245e-05,
+        4.5097458496456966e-05
+      ],
+      "G_better_frac": 0.603515625
+    }
+  },
+  "heldout_shifted_plant/delay_50ms": {
+    "A": {
+      "rms_vs_operator_target": 1.0433564186096191,
+      "rms_vs_received_target": 1.0424374341964722,
+      "max_overshoot_mean": 1.8252216577529907,
+      "max_overshoot_p95": 3.094569683074951,
+      "settling_time_s": 0.6322697822623473,
+      "unsettled_segments": "1856/1883",
+      "saturation_frac": 0.814384765625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 79.9099349975586
+    },
+    "B": {
+      "rms_vs_operator_target": 0.10039393603801727,
+      "rms_vs_received_target": 0.07940469682216644,
+      "max_overshoot_mean": 0.07497572898864746,
+      "max_overshoot_p95": 0.20975589752197266,
+      "settling_time_s": 0.40194370685077013,
+      "unsettled_segments": "613/1883",
+      "saturation_frac": 0.092142578125,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 10.567981719970703
+    },
+    "G": {
+      "rms_vs_operator_target": 0.10034239292144775,
+      "rms_vs_received_target": 0.07937511056661606,
+      "max_overshoot_mean": 0.07501160353422165,
+      "max_overshoot_p95": 0.21217435598373413,
+      "settling_time_s": 0.4027976633032396,
+      "unsettled_segments": "619/1883",
+      "saturation_frac": 0.092671875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.005513716489076614,
+      "peak_contact_force_mean": 10.635457038879395
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -5.155073449714109e-05,
+      "paired_rms_diff_ci95": [
+        -0.00013194857456255704,
+        1.297351536777569e-05
+      ],
+      "G_better_frac": 0.666015625
+    }
+  },
+  "heldout_shifted_plant/delay_100ms": {
+    "A": {
+      "rms_vs_operator_target": 0.9425531029701233,
+      "rms_vs_received_target": 0.936413049697876,
+      "max_overshoot_mean": 1.627395749092102,
+      "max_overshoot_p95": 2.8406708240509033,
+      "settling_time_s": 0.6272971845672577,
+      "unsettled_segments": "1873/1918",
+      "saturation_frac": 0.812390625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 78.8672103881836
+    },
+    "B": {
+      "rms_vs_operator_target": 0.11214716732501984,
+      "rms_vs_received_target": 0.07756683230400085,
+      "max_overshoot_mean": 0.05796574056148529,
+      "max_overshoot_p95": 0.11777813732624054,
+      "settling_time_s": 0.46111157455683005,
+      "unsettled_segments": "782/1918",
+      "saturation_frac": 0.07909765625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 9.552093505859375
+    },
+    "G": {
+      "rms_vs_operator_target": 0.11210216581821442,
+      "rms_vs_received_target": 0.0775543823838234,
+      "max_overshoot_mean": 0.05812378600239754,
+      "max_overshoot_p95": 0.1174459233880043,
+      "settling_time_s": 0.4622189781021898,
+      "unsettled_segments": "788/1918",
+      "saturation_frac": 0.0795,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.004762234166264534,
+      "peak_contact_force_mean": 9.603804588317871
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -4.5005879655946046e-05,
+      "paired_rms_diff_ci95": [
+        -5.717796375392936e-05,
+        -3.272660251241177e-05
+      ],
+      "G_better_frac": 0.666015625
+    }
+  },
+  "heldout_shifted_plant/delay_150ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7288957834243774,
+      "rms_vs_received_target": 0.7151650786399841,
+      "max_overshoot_mean": 1.3747508525848389,
+      "max_overshoot_p95": 2.592010974884033,
+      "settling_time_s": 0.6253745856353592,
+      "unsettled_segments": "1748/1810",
+      "saturation_frac": 0.749640625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 75.5274887084961
+    },
+    "B": {
+      "rms_vs_operator_target": 0.1378536820411682,
+      "rms_vs_received_target": 0.09051208198070526,
+      "max_overshoot_mean": 0.07178274542093277,
+      "max_overshoot_p95": 0.13485756516456604,
+      "settling_time_s": 0.5404508287292817,
+      "unsettled_segments": "1052/1810",
+      "saturation_frac": 0.1070390625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 9.606080055236816
+    },
+    "G": {
+      "rms_vs_operator_target": 0.13778696954250336,
+      "rms_vs_received_target": 0.09047554433345795,
+      "max_overshoot_mean": 0.07186437398195267,
+      "max_overshoot_p95": 0.13413231074810028,
+      "settling_time_s": 0.5402519337016575,
+      "unsettled_segments": "1051/1810",
+      "saturation_frac": 0.107357421875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.00399990426376462,
+      "peak_contact_force_mean": 9.644323348999023
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -6.671510345768183e-05,
+      "paired_rms_diff_ci95": [
+        -7.692110375501215e-05,
+        -5.607368439086713e-05
+      ],
+      "G_better_frac": 0.736328125
+    }
+  },
+  "heldout_shifted_plant/delay_200ms": {
+    "A": {
+      "rms_vs_operator_target": 0.9103103876113892,
+      "rms_vs_received_target": 0.8963654637336731,
+      "max_overshoot_mean": 1.7737834453582764,
+      "max_overshoot_p95": 3.766451597213745,
+      "settling_time_s": 0.6237175732217575,
+      "unsettled_segments": "1811/1912",
+      "saturation_frac": 0.72626953125,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 81.0526123046875
+    },
+    "B": {
+      "rms_vs_operator_target": 0.18088506162166595,
+      "rms_vs_received_target": 0.14737826585769653,
+      "max_overshoot_mean": 0.12608277797698975,
+      "max_overshoot_p95": 0.2637012004852295,
+      "settling_time_s": 0.5918849372384937,
+      "unsettled_segments": "1534/1912",
+      "saturation_frac": 0.2724609375,
+      "disarmed_frac": 0.0063359374180436134,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 6.082643508911133
+    },
+    "G": {
+      "rms_vs_operator_target": 0.18080341815948486,
+      "rms_vs_received_target": 0.14732356369495392,
+      "max_overshoot_mean": 0.126066192984581,
+      "max_overshoot_p95": 0.26345333456993103,
+      "settling_time_s": 0.5922698744769875,
+      "unsettled_segments": "1537/1912",
+      "saturation_frac": 0.272455078125,
+      "disarmed_frac": 0.0063359374180436134,
+      "mean_abs_residual": 0.0033412929624319077,
+      "peak_contact_force_mean": 6.099736213684082
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -8.164062455762178e-05,
+      "paired_rms_diff_ci95": [
+        -0.00010189352906309068,
+        -5.9719677665270865e-05
+      ],
+      "G_better_frac": 0.69140625
+    }
+  },
+  "heldout_shifted_plant/armed_then_delay_300ms_at_1s": {
+    "A": {
+      "rms_vs_operator_target": 1.3063410520553589,
+      "rms_vs_received_target": 1.2937581539154053,
+      "max_overshoot_mean": 2.4284591674804688,
+      "max_overshoot_p95": 5.708740234375,
+      "settling_time_s": 0.6278507462686567,
+      "unsettled_segments": "1818/1876",
+      "saturation_frac": 0.7200859375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 83.96571350097656
+    },
+    "B": {
+      "rms_vs_operator_target": 0.8332415819168091,
+      "rms_vs_received_target": 0.8301745653152466,
+      "max_overshoot_mean": 1.5257148742675781,
+      "max_overshoot_p95": 5.11774206161499,
+      "settling_time_s": 0.6044200426439232,
+      "unsettled_segments": "1726/1876",
+      "saturation_frac": 0.52762890625,
+      "disarmed_frac": 0.6920586228370667,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 6.697190761566162
+    },
+    "G": {
+      "rms_vs_operator_target": 0.8335846662521362,
+      "rms_vs_received_target": 0.8305362462997437,
+      "max_overshoot_mean": 1.5264095067977905,
+      "max_overshoot_p95": 5.120363235473633,
+      "settling_time_s": 0.6043923240938167,
+      "unsettled_segments": "1725/1876",
+      "saturation_frac": 0.52763671875,
+      "disarmed_frac": 0.6920586228370667,
+      "mean_abs_residual": 0.0037172066513448954,
+      "peak_contact_force_mean": 6.7185821533203125
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": 0.0003430882061365992,
+      "paired_rms_diff_ci95": [
+        0.00019581585365813226,
+        0.00047925568651407957
+      ],
+      "G_better_frac": 0.236328125
+    }
+  },
+  "heldout_shifted_plant/dropout_at_1.5s": {
+    "A": {
+      "note": "N/A: baseline A model does not route feedback through the packet stream"
+    },
+    "B": {
+      "rms_vs_operator_target": 0.5728894472122192,
+      "rms_vs_received_target": 0.5554200410842896,
+      "max_overshoot_mean": 0.49792447686195374,
+      "max_overshoot_p95": 3.3513402938842773,
+      "settling_time_s": 0.5622656903765691,
+      "unsettled_segments": "1541/1912",
+      "saturation_frac": 0.416787109375,
+      "disarmed_frac": 0.5670292973518372,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 7.716559410095215
+    },
+    "G": {
+      "rms_vs_operator_target": 0.5732762217521667,
+      "rms_vs_received_target": 0.5558477640151978,
+      "max_overshoot_mean": 0.49858155846595764,
+      "max_overshoot_p95": 3.3495190143585205,
+      "settling_time_s": 0.562897489539749,
+      "unsettled_segments": "1538/1912",
+      "saturation_frac": 0.417181640625,
+      "disarmed_frac": 0.5670292973518372,
+      "mean_abs_residual": 0.003324932185932994,
+      "peak_contact_force_mean": 7.755350112915039
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": 0.00038681516889482737,
+      "paired_rms_diff_ci95": [
+        8.108241308946162e-05,
+        0.0007302089361473918
+      ],
+      "G_better_frac": 0.291015625
+    }
+  },
+  "wall_independent_targets/delay_0ms": {
+    "A": {
+      "rms_vs_operator_target": 0.10566163063049316,
+      "rms_vs_received_target": 0.0996188223361969,
+      "max_overshoot_mean": 0.04465141147375107,
+      "max_overshoot_p95": 0.18292711675167084,
+      "settling_time_s": 0.35852699784017283,
+      "unsettled_segments": "808/1852",
+      "saturation_frac": 0.159744140625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 13.10335922241211
+    },
+    "B": {
+      "rms_vs_operator_target": 0.11173810064792633,
+      "rms_vs_received_target": 0.1058088093996048,
+      "max_overshoot_mean": 0.04492979124188423,
+      "max_overshoot_p95": 0.18236321210861206,
+      "settling_time_s": 0.36698488120950323,
+      "unsettled_segments": "809/1852",
+      "saturation_frac": 0.1595,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 13.096944808959961
+    },
+    "G": {
+      "rms_vs_operator_target": 0.11151359975337982,
+      "rms_vs_received_target": 0.10559144616127014,
+      "max_overshoot_mean": 0.04431804269552231,
+      "max_overshoot_p95": 0.1823095679283142,
+      "settling_time_s": 0.368354211663067,
+      "unsettled_segments": "811/1852",
+      "saturation_frac": 0.159744140625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.00632011191919446,
+      "peak_contact_force_mean": 13.108438491821289
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -0.00022450427059084177,
+      "paired_rms_diff_ci95": [
+        -0.00038673708331771195,
+        -6.955991557333618e-05
+      ],
+      "G_better_frac": 0.869140625
+    }
+  },
+  "wall_independent_targets/delay_50ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7558403015136719,
+      "rms_vs_received_target": 0.7509968280792236,
+      "max_overshoot_mean": 1.2259801626205444,
+      "max_overshoot_p95": 2.695159435272217,
+      "settling_time_s": 0.6298602091359384,
+      "unsettled_segments": "1774/1817",
+      "saturation_frac": 0.8072265625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 48.63703918457031
+    },
+    "B": {
+      "rms_vs_operator_target": 0.12865228950977325,
+      "rms_vs_received_target": 0.10524643957614899,
+      "max_overshoot_mean": 0.0449066162109375,
+      "max_overshoot_p95": 0.20218637585639954,
+      "settling_time_s": 0.4023929554210236,
+      "unsettled_segments": "843/1817",
+      "saturation_frac": 0.16490625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 12.778216361999512
+    },
+    "G": {
+      "rms_vs_operator_target": 0.12851959466934204,
+      "rms_vs_received_target": 0.10512770712375641,
+      "max_overshoot_mean": 0.045167870819568634,
+      "max_overshoot_p95": 0.20125965774059296,
+      "settling_time_s": 0.4022454595487067,
+      "unsettled_segments": "846/1817",
+      "saturation_frac": 0.164736328125,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.005715925246477127,
+      "peak_contact_force_mean": 12.81396198272705
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -0.00013267179019749165,
+      "paired_rms_diff_ci95": [
+        -0.000239019442233257,
+        -3.251530506531708e-05
+      ],
+      "G_better_frac": 0.876953125
+    }
+  },
+  "wall_independent_targets/delay_100ms": {
+    "A": {
+      "rms_vs_operator_target": 0.6609438061714172,
+      "rms_vs_received_target": 0.646894097328186,
+      "max_overshoot_mean": 1.2564698457717896,
+      "max_overshoot_p95": 2.872969627380371,
+      "settling_time_s": 0.6351929092805007,
+      "unsettled_segments": "1860/1918",
+      "saturation_frac": 0.75277734375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 47.715431213378906
+    },
+    "B": {
+      "rms_vs_operator_target": 0.13970544934272766,
+      "rms_vs_received_target": 0.10077771544456482,
+      "max_overshoot_mean": 0.03059440664947033,
+      "max_overshoot_p95": 0.15240438282489777,
+      "settling_time_s": 0.4136704900938478,
+      "unsettled_segments": "835/1918",
+      "saturation_frac": 0.140130859375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 9.741711616516113
+    },
+    "G": {
+      "rms_vs_operator_target": 0.1396380364894867,
+      "rms_vs_received_target": 0.1007499247789383,
+      "max_overshoot_mean": 0.03099781833589077,
+      "max_overshoot_p95": 0.15381257236003876,
+      "settling_time_s": 0.4144462982273202,
+      "unsettled_segments": "836/1918",
+      "saturation_frac": 0.141037109375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.004961804021149874,
+      "peak_contact_force_mean": 9.771608352661133
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -6.739543459843844e-05,
+      "paired_rms_diff_ci95": [
+        -9.552467963658273e-05,
+        -1.8238162738271058e-05
+      ],
+      "G_better_frac": 0.89453125
+    }
+  },
+  "wall_independent_targets/delay_150ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7251659631729126,
+      "rms_vs_received_target": 0.7034676671028137,
+      "max_overshoot_mean": 1.4810364246368408,
+      "max_overshoot_p95": 2.945742130279541,
+      "settling_time_s": 0.631860290166577,
+      "unsettled_segments": "1803/1861",
+      "saturation_frac": 0.7307109375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 50.56320571899414
+    },
+    "B": {
+      "rms_vs_operator_target": 0.16620132327079773,
+      "rms_vs_received_target": 0.1147993728518486,
+      "max_overshoot_mean": 0.03154648840427399,
+      "max_overshoot_p95": 0.14518307149410248,
+      "settling_time_s": 0.4683009134873724,
+      "unsettled_segments": "944/1861",
+      "saturation_frac": 0.162609375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 9.706448554992676
+    },
+    "G": {
+      "rms_vs_operator_target": 0.16611890494823456,
+      "rms_vs_received_target": 0.11475564539432526,
+      "max_overshoot_mean": 0.03165462985634804,
+      "max_overshoot_p95": 0.1452244520187378,
+      "settling_time_s": 0.4689887157442235,
+      "unsettled_segments": "955/1861",
+      "saturation_frac": 0.163140625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.004191063344478607,
+      "peak_contact_force_mean": 9.724441528320312
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -8.242781041190028e-05,
+      "paired_rms_diff_ci95": [
+        -8.808347047306597e-05,
+        -7.655326771782711e-05
+      ],
+      "G_better_frac": 0.888671875
+    }
+  },
+  "wall_independent_targets/delay_200ms": {
+    "A": {
+      "rms_vs_operator_target": 0.9760712385177612,
+      "rms_vs_received_target": 0.9542667865753174,
+      "max_overshoot_mean": 2.079052686691284,
+      "max_overshoot_p95": 4.629281044006348,
+      "settling_time_s": 0.6264715107161527,
+      "unsettled_segments": "1843/1913",
+      "saturation_frac": 0.728853515625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 53.678749084472656
+    },
+    "B": {
+      "rms_vs_operator_target": 0.19404008984565735,
+      "rms_vs_received_target": 0.14592689275741577,
+      "max_overshoot_mean": 0.0578266903758049,
+      "max_overshoot_p95": 0.2022765576839447,
+      "settling_time_s": 0.557858860428646,
+      "unsettled_segments": "1409/1913",
+      "saturation_frac": 0.239951171875,
+      "disarmed_frac": 0.005257812328636646,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 8.051397323608398
+    },
+    "G": {
+      "rms_vs_operator_target": 0.19396322965621948,
+      "rms_vs_received_target": 0.1458931267261505,
+      "max_overshoot_mean": 0.05788343399763107,
+      "max_overshoot_p95": 0.20231083035469055,
+      "settling_time_s": 0.5579696811291167,
+      "unsettled_segments": "1409/1913",
+      "saturation_frac": 0.240390625,
+      "disarmed_frac": 0.005257812328636646,
+      "mean_abs_residual": 0.0034714711364358664,
+      "peak_contact_force_mean": 8.060929298400879
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -7.684162119403481e-05,
+      "paired_rms_diff_ci95": [
+        -8.328341937158257e-05,
+        -6.973160634515807e-05
+      ],
+      "G_better_frac": 0.857421875
+    }
+  },
+  "wall_independent_targets/armed_then_delay_300ms_at_1s": {
+    "A": {
+      "rms_vs_operator_target": 1.4416706562042236,
+      "rms_vs_received_target": 1.41836678981781,
+      "max_overshoot_mean": 2.958693027496338,
+      "max_overshoot_p95": 6.496366500854492,
+      "settling_time_s": 0.6300165471594044,
+      "unsettled_segments": "1750/1813",
+      "saturation_frac": 0.71321875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 55.4005241394043
+    },
+    "B": {
+      "rms_vs_operator_target": 0.4613531827926636,
+      "rms_vs_received_target": 0.4569861888885498,
+      "max_overshoot_mean": 0.6839935183525085,
+      "max_overshoot_p95": 2.3229355812072754,
+      "settling_time_s": 0.5921875344732488,
+      "unsettled_segments": "1652/1813",
+      "saturation_frac": 0.542849609375,
+      "disarmed_frac": 0.6920292973518372,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 8.639612197875977
+    },
+    "G": {
+      "rms_vs_operator_target": 0.4603884816169739,
+      "rms_vs_received_target": 0.4560655355453491,
+      "max_overshoot_mean": 0.6839222311973572,
+      "max_overshoot_p95": 2.322697639465332,
+      "settling_time_s": 0.5920110314396029,
+      "unsettled_segments": "1652/1813",
+      "saturation_frac": 0.543033203125,
+      "disarmed_frac": 0.6920292973518372,
+      "mean_abs_residual": 0.0037495149299502373,
+      "peak_contact_force_mean": 8.65774917602539
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -0.0009647017577663064,
+      "paired_rms_diff_ci95": [
+        -0.0029912942554801702,
+        0.00019376238924451172
+      ],
+      "G_better_frac": 0.67578125
+    }
+  },
+  "wall_independent_targets/dropout_at_1.5s": {
+    "A": {
+      "note": "N/A: baseline A model does not route feedback through the packet stream"
+    },
+    "B": {
+      "rms_vs_operator_target": 0.3539641201496124,
+      "rms_vs_received_target": 0.32592302560806274,
+      "max_overshoot_mean": 0.2571227550506592,
+      "max_overshoot_p95": 1.7248115539550781,
+      "settling_time_s": 0.5471439435089624,
+      "unsettled_segments": "1520/1841",
+      "saturation_frac": 0.4563984375,
+      "disarmed_frac": 0.567068338394165,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 9.806840896606445
+    },
+    "G": {
+      "rms_vs_operator_target": 0.35326865315437317,
+      "rms_vs_received_target": 0.32517725229263306,
+      "max_overshoot_mean": 0.2572072148323059,
+      "max_overshoot_p95": 1.7250677347183228,
+      "settling_time_s": 0.5472112982074959,
+      "unsettled_segments": "1520/1841",
+      "saturation_frac": 0.456525390625,
+      "disarmed_frac": 0.567068338394165,
+      "mean_abs_residual": 0.003350167302414775,
+      "peak_contact_force_mean": 9.834725379943848
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -0.0006954568671062589,
+      "paired_rms_diff_ci95": [
+        -0.002198321046307683,
+        9.91326232906431e-05
+      ],
+      "G_better_frac": 0.685546875
+    }
+  },
+  "plant_substep_1ms/delay_0ms": {
+    "A": {
+      "rms_vs_operator_target": 0.07048092037439346,
+      "rms_vs_received_target": 0.06410084664821625,
+      "max_overshoot_mean": 0.04336853697896004,
+      "max_overshoot_p95": 0.21581923961639404,
+      "settling_time_s": 0.2532012711864407,
+      "unsettled_segments": "401/1888",
+      "saturation_frac": 0.0755078125,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 5.003661155700684
+    },
+    "B": {
+      "rms_vs_operator_target": 0.07539813220500946,
+      "rms_vs_received_target": 0.06924555450677872,
+      "max_overshoot_mean": 0.034101471304893494,
+      "max_overshoot_p95": 0.1587020605802536,
+      "settling_time_s": 0.25325000000000003,
+      "unsettled_segments": "370/1888",
+      "saturation_frac": 0.06515625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 4.678065299987793
+    },
+    "G": {
+      "rms_vs_operator_target": 0.07523173093795776,
+      "rms_vs_received_target": 0.06908509135246277,
+      "max_overshoot_mean": 0.03401222452521324,
+      "max_overshoot_p95": 0.16932745277881622,
+      "settling_time_s": 0.25354449152542374,
+      "unsettled_segments": "367/1888",
+      "saturation_frac": 0.06498828125,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.006227766163647175,
+      "peak_contact_force_mean": 4.710947513580322
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -0.0001664027658989653,
+      "paired_rms_diff_ci95": [
+        -0.00042737898183986545,
+        -2.2488443391921464e-06
+      ],
+      "G_better_frac": 0.728515625
+    }
+  },
+  "plant_substep_1ms/delay_50ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7524930834770203,
+      "rms_vs_received_target": 0.7501465082168579,
+      "max_overshoot_mean": 1.2777721881866455,
+      "max_overshoot_p95": 3.0123729705810547,
+      "settling_time_s": 0.629958195819582,
+      "unsettled_segments": "1774/1818",
+      "saturation_frac": 0.812353515625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 48.6795654296875
+    },
+    "B": {
+      "rms_vs_operator_target": 0.09211079776287079,
+      "rms_vs_received_target": 0.06813503801822662,
+      "max_overshoot_mean": 0.03773500397801399,
+      "max_overshoot_p95": 0.2062193900346756,
+      "settling_time_s": 0.2861760176017602,
+      "unsettled_segments": "372/1818",
+      "saturation_frac": 0.066138671875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 4.899569511413574
+    },
+    "G": {
+      "rms_vs_operator_target": 0.09206807613372803,
+      "rms_vs_received_target": 0.0681040808558464,
+      "max_overshoot_mean": 0.03702748566865921,
+      "max_overshoot_p95": 0.20245352387428284,
+      "settling_time_s": 0.2861540154015402,
+      "unsettled_segments": "369/1818",
+      "saturation_frac": 0.065462890625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.005554115399718285,
+      "peak_contact_force_mean": 4.917046546936035
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -4.2731044231913984e-05,
+      "paired_rms_diff_ci95": [
+        -0.00018330017337575555,
+        9.578406752552837e-05
+      ],
+      "G_better_frac": 0.716796875
+    }
+  },
+  "plant_substep_1ms/delay_100ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7058382034301758,
+      "rms_vs_received_target": 0.6975200176239014,
+      "max_overshoot_mean": 1.3740695714950562,
+      "max_overshoot_p95": 3.013202428817749,
+      "settling_time_s": 0.6202992465016147,
+      "unsettled_segments": "1796/1858",
+      "saturation_frac": 0.764380859375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 48.698150634765625
+    },
+    "B": {
+      "rms_vs_operator_target": 0.10451875627040863,
+      "rms_vs_received_target": 0.06454490125179291,
+      "max_overshoot_mean": 0.012474318966269493,
+      "max_overshoot_p95": 0.03851814568042755,
+      "settling_time_s": 0.3057416576964478,
+      "unsettled_segments": "370/1858",
+      "saturation_frac": 0.031927734375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 3.0722367763519287
+    },
+    "G": {
+      "rms_vs_operator_target": 0.10446758568286896,
+      "rms_vs_received_target": 0.06450170278549194,
+      "max_overshoot_mean": 0.012649527750909328,
+      "max_overshoot_p95": 0.03879499062895775,
+      "settling_time_s": 0.30635737351991393,
+      "unsettled_segments": "373/1858",
+      "saturation_frac": 0.031990234375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.004782774485647678,
+      "peak_contact_force_mean": 3.102534294128418
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -5.1168783102184534e-05,
+      "paired_rms_diff_ci95": [
+        -5.785198663943447e-05,
+        -4.462945435079746e-05
+      ],
+      "G_better_frac": 0.76953125
+    }
+  },
+  "plant_substep_1ms/delay_150ms": {
+    "A": {
+      "rms_vs_operator_target": 0.7540658116340637,
+      "rms_vs_received_target": 0.7398607134819031,
+      "max_overshoot_mean": 1.5152405500411987,
+      "max_overshoot_p95": 2.7601699829101562,
+      "settling_time_s": 0.6326136101499423,
+      "unsettled_segments": "1668/1734",
+      "saturation_frac": 0.7375234375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 51.89183044433594
+    },
+    "B": {
+      "rms_vs_operator_target": 0.12309452891349792,
+      "rms_vs_received_target": 0.06970351934432983,
+      "max_overshoot_mean": 0.016585763543844223,
+      "max_overshoot_p95": 0.04056805744767189,
+      "settling_time_s": 0.3706943483275663,
+      "unsettled_segments": "452/1734",
+      "saturation_frac": 0.0311015625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 2.9850759506225586
+    },
+    "G": {
+      "rms_vs_operator_target": 0.12304883450269699,
+      "rms_vs_received_target": 0.0696701630949974,
+      "max_overshoot_mean": 0.016755878925323486,
+      "max_overshoot_p95": 0.04062420502305031,
+      "settling_time_s": 0.3719077277970011,
+      "unsettled_segments": "454/1734",
+      "saturation_frac": 0.031123046875,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.00401291623711586,
+      "peak_contact_force_mean": 3.0117764472961426
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -4.5693788706557825e-05,
+      "paired_rms_diff_ci95": [
+        -5.1574475946836174e-05,
+        -4.0065173379844055e-05
+      ],
+      "G_better_frac": 0.7421875
+    }
+  },
+  "plant_substep_1ms/delay_200ms": {
+    "A": {
+      "rms_vs_operator_target": 1.0175985097885132,
+      "rms_vs_received_target": 1.0047210454940796,
+      "max_overshoot_mean": 2.140864610671997,
+      "max_overshoot_p95": 4.54793643951416,
+      "settling_time_s": 0.6306681465038846,
+      "unsettled_segments": "1724/1802",
+      "saturation_frac": 0.728666015625,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 53.1722297668457
+    },
+    "B": {
+      "rms_vs_operator_target": 0.14921650290489197,
+      "rms_vs_received_target": 0.09878483414649963,
+      "max_overshoot_mean": 0.04003285989165306,
+      "max_overshoot_p95": 0.08593519777059555,
+      "settling_time_s": 0.5324284128745839,
+      "unsettled_segments": "1123/1802",
+      "saturation_frac": 0.103109375,
+      "disarmed_frac": 0.010009765625,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 2.801636219024658
+    },
+    "G": {
+      "rms_vs_operator_target": 0.14917176961898804,
+      "rms_vs_received_target": 0.09875982254743576,
+      "max_overshoot_mean": 0.04011291265487671,
+      "max_overshoot_p95": 0.08589641749858856,
+      "settling_time_s": 0.5323640399556049,
+      "unsettled_segments": "1124/1802",
+      "saturation_frac": 0.103119140625,
+      "disarmed_frac": 0.010009765625,
+      "mean_abs_residual": 0.0033542239107191563,
+      "peak_contact_force_mean": 2.817793607711792
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": -4.473524313652888e-05,
+      "paired_rms_diff_ci95": [
+        -5.370164944906719e-05,
+        -3.5431399737717584e-05
+      ],
+      "G_better_frac": 0.712890625
+    }
+  },
+  "plant_substep_1ms/armed_then_delay_300ms_at_1s": {
+    "A": {
+      "rms_vs_operator_target": 1.5557916164398193,
+      "rms_vs_received_target": 1.5404819250106812,
+      "max_overshoot_mean": 3.37022066116333,
+      "max_overshoot_p95": 7.307713031768799,
+      "settling_time_s": 0.6262663656884877,
+      "unsettled_segments": "1718/1772",
+      "saturation_frac": 0.71037109375,
+      "disarmed_frac": 0.0,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 56.766700744628906
+    },
+    "B": {
+      "rms_vs_operator_target": 0.40390142798423767,
+      "rms_vs_received_target": 0.3986004889011383,
+      "max_overshoot_mean": 0.6017388105392456,
+      "max_overshoot_p95": 2.1825551986694336,
+      "settling_time_s": 0.5738577878103838,
+      "unsettled_segments": "1547/1772",
+      "saturation_frac": 0.48292578125,
+      "disarmed_frac": 0.6920488476753235,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 2.6593525409698486
+    },
+    "G": {
+      "rms_vs_operator_target": 0.40397828817367554,
+      "rms_vs_received_target": 0.39869624376296997,
+      "max_overshoot_mean": 0.6019226312637329,
+      "max_overshoot_p95": 2.181702136993408,
+      "settling_time_s": 0.5737471783295711,
+      "unsettled_segments": "1548/1772",
+      "saturation_frac": 0.48305859375,
+      "disarmed_frac": 0.6920488476753235,
+      "mean_abs_residual": 0.003788309171795845,
+      "peak_contact_force_mean": 2.679924249649048
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": 7.685672608204186e-05,
+      "paired_rms_diff_ci95": [
+        -8.58002676977776e-05,
+        0.0003412427322473377
+      ],
+      "G_better_frac": 0.63671875
+    }
+  },
+  "plant_substep_1ms/dropout_at_1.5s": {
+    "A": {
+      "note": "N/A: baseline A model does not route feedback through the packet stream"
+    },
+    "B": {
+      "rms_vs_operator_target": 0.29519394040107727,
+      "rms_vs_received_target": 0.2620638608932495,
+      "max_overshoot_mean": 0.21437637507915497,
+      "max_overshoot_p95": 1.1932936906814575,
+      "settling_time_s": 0.525178590355061,
+      "unsettled_segments": "1458/1887",
+      "saturation_frac": 0.34073046875,
+      "disarmed_frac": 0.5670292973518372,
+      "mean_abs_residual": 0.0,
+      "peak_contact_force_mean": 2.8982856273651123
+    },
+    "G": {
+      "rms_vs_operator_target": 0.29529449343681335,
+      "rms_vs_received_target": 0.2621384859085083,
+      "max_overshoot_mean": 0.21454212069511414,
+      "max_overshoot_p95": 1.1945738792419434,
+      "settling_time_s": 0.5246868044515104,
+      "unsettled_segments": "1459/1887",
+      "saturation_frac": 0.34071875,
+      "disarmed_frac": 0.5670292973518372,
+      "mean_abs_residual": 0.0033687667455524206,
+      "peak_contact_force_mean": 2.919745683670044
+    },
+    "G_vs_B": {
+      "paired_rms_diff_mean": 0.00010054135782411322,
+      "paired_rms_diff_ci95": [
+        -0.00022552345762960613,
+        0.00044507236452773213
+      ],
+      "G_better_frac": 0.578125
+    }
+  }
+}

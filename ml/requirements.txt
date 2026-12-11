@@ -1,0 +1,6 @@
+# Versions used for the committed results (Python 3, CPU or CUDA jaxlib).
+jax==0.12.0.1
+jaxlib==0.12.0.1
+numpy==2.5.4
+optax==0.2.8
+matplotlib==3.11.2
