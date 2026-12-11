@@ -31,6 +31,9 @@ namespace Guardian.XR
         private string loggedError;
         private Rect windowRect = new Rect(12f, 12f, 440f, 268f);
         private bool quitHandled;
+        private bool lastXr;
+        private bool appFocused = true;
+        private bool appPaused;
 
         private void Awake()
         {
@@ -47,6 +50,24 @@ namespace Guardian.XR
             if (session == null || shaper == null || client == null) return;
             float dt = Time.deltaTime;
             bool xr = xrRig != null && xrRig.XrActive;
+            if (xr != lastXr)
+            {
+                // Headset started or stopped: stop, disarm and require a fresh press in the new mode.
+                lastXr = xr;
+                holdToCommand = false;
+                StopCommanding();
+            }
+            if (appPaused || !appFocused)
+            {
+                // Not in front (Quest system menu, other window): only disabled targets go out, no
+                // input is read and the latch from StopCommanding stays set until we are back.
+                string idle = session.TickTarget(new ShapedTarget { Target = shaper.Current, Enabled = false }, dt);
+                if (idle != null) client.Send(idle);
+                DrainReplies();
+                NoteBridgeError();
+                Render();
+                return;
+            }
             ShapedTarget shaped = xr ? UpdateXr(dt) : UpdateDesktop(dt);
             if (shaped.Invalidated)
                 SendAll(session.Invalidate(shaper.Current));
@@ -117,7 +138,7 @@ namespace Guardian.XR
         {
             if (xr)
             {
-                if (xrRig.TriggerPressedThisFrame && xrRig.rightHand != null)
+                if (xrRig.TriggerPressedThisFrame && xrRig.RightTracked && xrRig.rightHand != null)
                     TryPress(new Ray(xrRig.rightHand.position, xrRig.rightHand.forward));
                 return;
             }
@@ -164,10 +185,11 @@ namespace Guardian.XR
             if (!client.Send(json)) lastReply = "not sent (no bridge)";
         }
 
+        /// <summary>Stop messages go ahead of anything still queued (pending motion is dropped).</summary>
         private void SendAll(string[] messages)
         {
             if (messages == null || client == null) return;
-            for (int i = 0; i < messages.Length; i++) client.Send(messages[i]);
+            client.SendStop(messages);
         }
 
         private void DrainReplies()
@@ -235,22 +257,29 @@ namespace Guardian.XR
 
         private void OnApplicationPause(bool pause)
         {
-            if (pause) StopXrCommand();
+            appPaused = pause;
+            if (!pause) return;
+            holdToCommand = false;
+            StopCommanding();
         }
 
         private void OnApplicationFocus(bool focus)
         {
-            if (!focus) StopXrCommand();
+            appFocused = focus;
+            if (focus) return;
+            // A window or headset app that is not in front must not keep commanding motion.
+            holdToCommand = false;
+            StopCommanding();
         }
 
         /// <summary>
-        /// Pause or focus loss on the headset. Latch the shaper so the next frame
-        /// cannot send enabled=true again until the grip is released, then disarm.
+        /// Pause, focus loss or input mode change, desktop or headset. Latch the shaper so
+        /// enabled=true cannot resume until the grip / Space is released, then disarm.
         /// </summary>
-        private void StopXrCommand()
+        private void StopCommanding()
         {
-            if (xrRig == null || !xrRig.XrActive || session == null || shaper == null) return;
-            shaper.UpdateRelative(true, false, double.NaN, 0);
+            if (session == null || shaper == null) return;
+            shaper.Latch();
             SendAll(session.Invalidate(shaper.Current));
         }
 

@@ -73,8 +73,11 @@ namespace Guardian.XR
             InputDevice device = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             if (!device.isValid)
             {
+                // Treat buttons as still held: a reconnecting controller with the trigger
+                // already down must not produce a "press" (which could hit Arm).
                 RightTracked = false;
-                triggerWasDown = false;
+                triggerWasDown = true;
+                bWasDown = true;
                 return;
             }
             Vector3 pos = Vector3.zero;

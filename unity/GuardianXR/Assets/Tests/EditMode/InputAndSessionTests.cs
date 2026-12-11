@@ -146,6 +146,22 @@ namespace Guardian.Tests
         }
 
         [Test]
+        public void ExternalLatchBlocksBothInputModesUntilRelease()
+        {
+            var sh = new TargetShaper(null, 0.5);
+            Assert.IsTrue(sh.UpdateRelative(true, true, 0.0, 0.02).Enabled);
+            sh.Latch();  // pause / focus loss / input mode change
+            Assert.IsFalse(sh.UpdateRelative(true, true, 0.0, 0.02).Enabled, "grip still held after latch");
+            Assert.IsFalse(sh.UpdateAbsolute(true, 0.9, 0.02).Enabled, "Space still held after latch");
+            Assert.IsFalse(sh.UpdateRelative(true, true, 0.1, 0.02).Enabled, "desktop frame must not clear the XR latch");
+            Assert.IsFalse(sh.UpdateAbsolute(false, 0.9, 0.02).Enabled);
+            Assert.IsTrue(sh.UpdateAbsolute(true, 0.9, 0.02).Enabled, "fresh press after release");
+            sh.Latch();
+            Assert.IsFalse(sh.UpdateRelative(false, true, 0.0, 0.02).Enabled);
+            Assert.IsTrue(sh.UpdateRelative(true, true, 0.0, 0.02).Enabled, "fresh grip after release");
+        }
+
+        [Test]
         public void PanelNeverConfusesSourcesAndShowsNAForForce()
         {
             var live = new Telemetry { Source = "V1_COMPAT", ArmState = "ARMED", Fault = "NONE", ContactForceN = null, AppliedDuty = 0.5 };

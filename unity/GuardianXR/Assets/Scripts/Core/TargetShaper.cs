@@ -44,6 +44,16 @@ namespace Guardian.Core
         }
 
         public double Current { get { return output; } }
+
+        /// <summary>
+        /// Invalidate intent from outside (pause, focus loss, input mode change). Motion stays
+        /// disabled until the command input is released, in either input mode.
+        /// </summary>
+        public void Latch()
+        {
+            latchedInvalid = true;
+            wasHeld = false;
+        }
         public bool LatchedInvalid { get { return latchedInvalid; } }
 
         public ShapedTarget UpdateRelative(bool held, bool tracked, double displacementMeters, double dtSeconds)
@@ -85,8 +95,12 @@ namespace Guardian.Core
         {
             var r = new ShapedTarget { Target = output };
             wasHeld = false;
-            latchedInvalid = false;
-            if (!held || double.IsNaN(desired) || double.IsInfinity(desired)) return r;
+            if (!held)
+            {
+                latchedInvalid = false;
+                return r;
+            }
+            if (latchedInvalid || double.IsNaN(desired) || double.IsInfinity(desired)) return r;
             output = Slew(output, Clamp01(desired), cfg.SlewPerSecond * Math.Max(0, Math.Min(0.1, dtSeconds)));
             r.Enabled = true;
             r.Target = output;

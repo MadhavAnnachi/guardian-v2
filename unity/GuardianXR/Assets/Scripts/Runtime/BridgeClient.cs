@@ -11,6 +11,8 @@ namespace Guardian.XR
 {
     /// <summary>
     /// WebSocket JSON client. The background loop never calls Unity APIs.
+    /// Send and SendStop are called from the Unity main thread only, so a stop's
+    /// drain-then-enqueue cannot interleave with another enqueue.
     /// Commands queued for a socket that then drops are not replayed: the bridge
     /// already disarms when the operator connection closes.
     /// </summary>
@@ -60,8 +62,29 @@ namespace Guardian.XR
         /// <summary>Enqueue one text frame. Drops the message and returns false when the socket is down.</summary>
         public bool Send(string json)
         {
+            // Read the generation before the connected flag: a command that races a reconnect
+            // then carries the old generation and is dropped instead of reaching the new socket.
+            int gen = Volatile.Read(ref sendGen);
             if (!connected || string.IsNullOrEmpty(json)) return false;
-            outgoing.Enqueue(new Outbound { Gen = Volatile.Read(ref sendGen), Json = json });
+            outgoing.Enqueue(new Outbound { Gen = gen, Json = json });
+            return true;
+        }
+
+        /// <summary>
+        /// Stop/disarm path: drop queued messages (pending motion or commands), then enqueue
+        /// these in order so they are the next frames written.
+        /// </summary>
+        public bool SendStop(string[] messages)
+        {
+            int gen = Volatile.Read(ref sendGen);
+            if (!connected || messages == null) return false;
+            Outbound dropped;
+            while (outgoing.TryDequeue(out dropped)) { }
+            for (int i = 0; i < messages.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(messages[i]))
+                    outgoing.Enqueue(new Outbound { Gen = gen, Json = messages[i] });
+            }
             return true;
         }
 
