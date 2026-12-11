@@ -79,3 +79,15 @@ bridge/node_modules/
 *.jks
 *.p12
 *.key
+
+# ML
+__pycache__/
+*.pyc
+/logs/
+
+# Generated per build by GuardianBuild (-bridgeUrl)
+unity/GuardianXR/Assets/Resources/GuardianBridgeUrl.txt*
+unity/GuardianXR/build/
+unity/GuardianXR/*.slnx
+unity/GuardianXR/.utmp/
+unity/GuardianXR/.vscode/

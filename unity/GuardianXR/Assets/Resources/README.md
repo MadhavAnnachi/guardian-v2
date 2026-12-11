@@ -1,0 +1,1 @@
+`GuardianBridgeUrl.txt` is not checked in. A batch build that is passed `-bridgeUrl ws://HOST:47471` writes that file here before packaging, and Unity loads its first line as a TextAsset named `GuardianBridgeUrl`. On device, `bridge_url.txt` in the persistent data path overrides it. Only `ws://` URLs are accepted; otherwise the operator app uses `ws://127.0.0.1:47471`.
