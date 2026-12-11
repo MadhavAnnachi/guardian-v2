@@ -17,7 +17,7 @@ namespace Guardian.XR.Editor
     /// Quest + desktop player and XR settings. Desktop gets no loader so it runs flat.
     /// Missing packages are logged and skipped; this menu does not throw for them.
     /// </summary>
-    public static class GuardianProjectSetup
+    public static partial class GuardianProjectSetup
     {
         private const string SettingsPath = "Assets/XR/XRGeneralSettingsPerBuildTarget.asset";
         private const string OpenXrLoader = "UnityEngine.XR.OpenXR.OpenXRLoader";
@@ -62,6 +62,23 @@ namespace Guardian.XR.Editor
             catch (Exception ex)
             {
                 Debug.LogWarning("Guardian: XR configuration failed (package missing or not imported yet): " + ex.Message);
+            }
+
+            try
+            {
+                ConfigureRendering();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Guardian: rendering configuration failed: " + ex.Message);
+            }
+            try
+            {
+                ImportTmpEssentials();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Guardian: TMP essentials import failed: " + ex.Message);
             }
 
             AssetDatabase.SaveAssets();

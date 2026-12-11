@@ -79,7 +79,7 @@ $U = "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe"
 $P = "C:\GuardianBuild\GuardianXR"
 # (Re)generate project settings, OpenXR (Android only) and the scene. Idempotent.
 & $U -batchmode -nographics -quit -projectPath $P -executeMethod Guardian.XR.Editor.GuardianBuild.SetupAll -logFile setup.log
-# EditMode tests (19)
+# EditMode tests (34)
 & $U -batchmode -nographics -projectPath $P -runTests -testPlatform EditMode -testResults editmode.xml -logFile tests.log
 # Windows desktop player -> Builds\Windows\GuardianXR.exe (defaults to ws://127.0.0.1:47471)
 & $U -batchmode -nographics -projectPath $P -executeMethod Guardian.XR.Editor.GuardianBuild.BuildDesktopWindows -logFile desktop.log
@@ -89,15 +89,21 @@ Or in the editor: **Guardian ▸ Configure Project (Quest + Desktop)**, then
 **Guardian ▸ Build GuardianLab Scene**, open `Assets/Scenes/GuardianLab.unity`
 and press Play.
 
-The desktop overlay has the bridge URL (with Reconnect), a target slider,
-hold-to-command, Arm/Disarm and the fault presets. The 3D panel buttons are
-clickable too. Keys: **Space** hold to command, **Up/Down** or the mouse wheel
-move the target, **R** arm, **X** disarm, **0–4** presets
-(healthy / 100 / 200 / 300 ms / dropout). Input is the Input System package
-only ("Both" is unsupported on Android).
+The scene is a remote tissue-palpation console (see `docs/demo-scenario.md`):
+a gantry-mounted probe over a 3D-printed tissue phantom, a link-health panel,
+a probe panel and a control dock (Arm, Disarm, network scenario, recenter).
+Panel buttons are clicked with the mouse on desktop or the controller trigger
+on the Quest. Desktop keys: hold **Space** to command, **Down/Up** or the
+mouse wheel move the probe deeper/shallower, **H** latches the hold,
+**R** arm, **X** disarm, **0–4** network scenario
+(nominal / +100 / +200 / +300 ms / dropout), **F2** bridge URL card.
+Input is the Input System package only ("Both" is unsupported on Android).
+Rendering is URP (desktop: HDR + post-processing; Quest: no post). Fonts are
+Inter and JetBrains Mono (SIL OFL, licences in `Assets/Fonts`).
 
 For a desktop preview without the Pi, run the bridge with `npm run start:mock`.
-The app then shows `OFFLINE MOCK - NOT QNX` in magenta.
+The app then shows a violet `SIMULATION · NOT QNX DATA` badge and a
+`SIMULATED TELEMETRY` tag at the surgical site.
 
 Without Unity, the engine-free core and the same test files run with
 `bash unity/GuardianXR.CoreTests/run.sh` (Roslyn `csc` from VS Build Tools plus

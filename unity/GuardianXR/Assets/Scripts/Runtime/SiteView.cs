@@ -1,0 +1,130 @@
+using UnityEngine;
+using TMPro;
+using Guardian.Core;
+
+namespace Guardian.XR
+{
+    /// <summary>
+    /// Surgical site. Probe and ghost follow bridge norms directly (no smoothing). Null hides that body.
+    /// Disconnected or stale telemetry hides the probe, ghost and contact ring and flattens the tissue.
+    /// Transforms are in ContentRoot space: this object and the probes sit under ContentRoot.
+    /// </summary>
+    public sealed class SiteView : MonoBehaviour
+    {
+        public const float SurfaceY = 0.97f;
+        public const float SiteZ = 0.60f;
+        public const float TipRadius = 0.0065f;
+
+        public Transform probe;
+        public Transform ghost;
+        public Transform contactRing;
+        public Renderer contactRenderer;
+        public Renderer statusRenderer;
+        public TissueDeformer tissue;
+        public TMP_Text siteTag;
+        public GameObject siteOverlay;
+        public Transform[] billboards;
+
+        private MaterialPropertyBlock block;
+
+        private void Awake()
+        {
+            block = new MaterialPropertyBlock();
+        }
+
+        public void Apply(ConsoleState state, Telemetry telemetry)
+        {
+            if (block == null) block = new MaterialPropertyBlock();
+            bool show = state != null && state.ShowProbe && telemetry != null;
+            double? position = show ? Finite(telemetry.PositionNorm) : null;
+            double? target = show ? Finite(telemetry.TargetNorm) : null;
+            PlaceTip(probe, position);
+            PlaceTip(ghost, target);
+            bool? contact = position.HasValue ? ProcedureGeometry.InContact(position) : null;
+            bool showRing = contact == true;
+            if (contactRing != null && contactRing.gameObject.activeSelf != showRing)
+                contactRing.gameObject.SetActive(showRing);
+            if (showRing && contactRing != null)
+                contactRing.localPosition = new Vector3(0f, SurfaceY + 0.0015f, SiteZ);
+            TintContact(telemetry != null ? telemetry.ArmState : null);
+            TintStatus(telemetry != null ? telemetry.ArmState : null);
+
+            float? depth = null;
+            if (position.HasValue)
+            {
+                double? mm = ProcedureGeometry.IndentationMm(position);
+                if (mm.HasValue) depth = (float)(mm.Value / 1000.0);
+            }
+            if (tissue != null) tissue.Apply(depth, 0f, 0f);
+
+            if (siteOverlay != null)
+            {
+                bool overlay = state == null || state.ShowSiteOverlay;
+                if (siteOverlay.activeSelf != overlay) siteOverlay.SetActive(overlay);
+            }
+            if (siteTag != null && state != null)
+            {
+                siteTag.text = state.SiteTagText;
+                siteTag.color = ConsoleTheme.For(state.SiteTagTone);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || billboards == null) return;
+            for (int i = 0; i < billboards.Length; i++)
+            {
+                Transform tag = billboards[i];
+                if (tag == null) continue;
+                Vector3 away = tag.position - cam.transform.position;
+                away.y = 0f;
+                if (away.sqrMagnitude < 1e-8f) continue;
+                tag.rotation = Quaternion.LookRotation(away.normalized, Vector3.up);
+            }
+        }
+
+        private static void PlaceTip(Transform body, double? norm)
+        {
+            if (body == null) return;
+            double? above = ProcedureGeometry.TipAboveSurfaceMm(norm);
+            bool visible = above.HasValue;
+            if (body.gameObject.activeSelf != visible) body.gameObject.SetActive(visible);
+            if (!visible) return;
+            float tipY = SurfaceY + (float)(above.Value / 1000.0);
+            body.localPosition = new Vector3(0f, tipY, SiteZ);
+        }
+
+        private static double? Finite(double? value)
+        {
+            if (!value.HasValue || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return null;
+            return value;
+        }
+
+        private void TintContact(string armState)
+        {
+            if (contactRenderer == null) return;
+            Color color = ConsoleTheme.Accent;
+            if (armState == "FADING") color = ConsoleTheme.Caution;
+            else if (armState == "DISARMED") color = ConsoleTheme.Alert;
+            color.a = 0.6f;
+            block.Clear();
+            block.SetColor("_BaseColor", color);
+            block.SetColor("_Color", color);
+            contactRenderer.SetPropertyBlock(block);
+        }
+
+        private void TintStatus(string armState)
+        {
+            if (statusRenderer == null) return;
+            Color color = ConsoleTheme.Tertiary;
+            if (armState == "ARMED") color = ConsoleTheme.Ok;
+            else if (armState == "FADING") color = ConsoleTheme.Caution;
+            else if (armState == "DISARMED") color = ConsoleTheme.Alert;
+            block.Clear();
+            block.SetColor("_BaseColor", color);
+            block.SetColor("_EmissionColor", color * 1.6f);
+            statusRenderer.SetPropertyBlock(block);
+        }
+    }
+}

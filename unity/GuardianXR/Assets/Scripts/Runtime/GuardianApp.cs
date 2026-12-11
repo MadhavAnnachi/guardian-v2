@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using Guardian.Core;
 
@@ -7,41 +8,56 @@ namespace Guardian.XR
 {
     /// <summary>
     /// Operator shell. Arm is sent only from an explicit button or the R key.
-    /// Connect, reconnect, Start, and Awake never arm. The bench shows bridge
-    /// telemetry, not the local slider, and hides it when the link is down.
+    /// Connect, reconnect, Start, and Awake never arm. The site shows bridge
+    /// telemetry, not the local slider, and hides the probe when the link is down.
     /// </summary>
     [DefaultExecutionOrder(0)]
     public sealed class GuardianApp : MonoBehaviour
     {
         public XrRig xrRig;
-        public BenchView benchView;
-        public StatusPanel statusPanel;
+        public ConsoleHud hud;
+        public SiteView site;
+        public DesktopOverlay desktopOverlay;
+        public PointerVisual pointer;
+        public ContentAnchor contentAnchor;
+        public UiSounds uiSounds;
         public Transform benchOrigin;
         public Camera desktopCamera;
-        public LineRenderer handRay;
+        public PanelButton[] buttons;
 
         private OperatorSession session;
         private TargetShaper shaper;
         private BridgeClient client;
+        private readonly LatencyHistory latency = new LatencyHistory(1024);
         private float desktopSlider = 0.1f;
         private bool holdToCommand;
         private string lastReply = "";
-        private string bannerText = "";
-        private string urlField = "";
         private string loggedError;
-        private Rect windowRect = new Rect(12f, 12f, 440f, 268f);
         private bool quitHandled;
         private bool lastXr;
         private bool appFocused = true;
         private bool appPaused;
+        private long? seenSeq;
+        private string lastArm;
 
         private void Awake()
         {
             session = new OperatorSession(OperatorSession.NewId(new System.Random()));
             shaper = new TargetShaper();
             client = new BridgeClient();
+            // Post-processing (tonemapping, bloom) is a desktop-only finish; on the headset it costs frame time.
+            if (desktopCamera != null && Application.isMobilePlatform)
+            {
+                var cameraData = desktopCamera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                if (cameraData != null) cameraData.renderPostProcessing = false;
+            }
             string bridgeUrl = GuardianConfig.LoadBridgeUrl();
-            urlField = bridgeUrl;
+            if (desktopOverlay != null)
+            {
+                desktopOverlay.SetUrl(bridgeUrl);
+                if (desktopOverlay.reconnectButton != null)
+                    desktopOverlay.reconnectButton.onClick.AddListener(Reconnect);
+            }
             client.Start(bridgeUrl);
         }
 
@@ -53,9 +69,11 @@ namespace Guardian.XR
             if (xr != lastXr)
             {
                 // Headset started or stopped: stop, disarm and require a fresh press in the new mode.
+                bool enteredDesktop = !xr;
                 lastXr = xr;
                 holdToCommand = false;
                 StopCommanding();
+                if (enteredDesktop && contentAnchor != null) contentAnchor.ResetOrigin();
             }
             if (appPaused || !appFocused)
             {
@@ -65,7 +83,7 @@ namespace Guardian.XR
                 if (idle != null) client.Send(idle);
                 DrainReplies();
                 NoteBridgeError();
-                Render();
+                Render(xr);
                 return;
             }
             ShapedTarget shaped = xr ? UpdateXr(dt) : UpdateDesktop(dt);
@@ -76,10 +94,18 @@ namespace Guardian.XR
 
             PollExplicitCommands(xr);
             PollPointer(xr);
-            UpdateHandRay(xr);
+            UpdateHover(xr);
             DrainReplies();
             NoteBridgeError();
-            Render();
+            if (contentAnchor != null)
+            {
+                bool commanding = xr
+                    ? xrRig != null && xrRig.GripHeld
+                    : holdToCommand || (!TextFieldFocused() && Held(Key.Space));
+                bool headValid = xr && xrRig != null && xrRig.head != null && xrRig.head.localPosition.y > 0.4f;
+                contentAnchor.Tick(dt, xr, commanding, xrRig != null ? xrRig.head : null, headValid);
+            }
+            Render(xr);
         }
 
         private ShapedTarget UpdateXr(float dt)
@@ -101,13 +127,13 @@ namespace Guardian.XR
         {
             if (!TextFieldFocused())
             {
-                if (Held(Key.UpArrow)) desktopSlider += 0.5f * dt;
-                if (Held(Key.DownArrow)) desktopSlider -= 0.5f * dt;
-                // Scroll units differ by platform; one step per frame with scroll, by sign.
+                // Down and scroll-down deepen (norm increases). Up and scroll-up retract.
+                if (Held(Key.DownArrow)) desktopSlider += 0.5f * dt;
+                if (Held(Key.UpArrow)) desktopSlider -= 0.5f * dt;
                 Mouse mouse = Mouse.current;
                 float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
-                if (wheel > 0f) desktopSlider += 0.05f;
-                else if (wheel < 0f) desktopSlider -= 0.05f;
+                if (wheel > 0f) desktopSlider -= 0.05f;
+                else if (wheel < 0f) desktopSlider += 0.05f;
             }
             desktopSlider = Clamp01(desktopSlider);
             bool held = holdToCommand || (!TextFieldFocused() && Held(Key.Space));
@@ -121,6 +147,8 @@ namespace Guardian.XR
             if (TextFieldFocused()) return;
             if (Pressed(Key.X)) SendCommand(session.RequestDisarm());
             if (Pressed(Key.R)) SendCommand(session.RequestArm());
+            if (!xr && Pressed(Key.H)) holdToCommand = !holdToCommand;
+            if (!xr && Pressed(Key.F2) && desktopOverlay != null) desktopOverlay.ToggleBridge();
             if (Pressed(Key.Digit0) || Pressed(Key.Numpad0)) SendPreset(0);
             if (Pressed(Key.Digit1) || Pressed(Key.Numpad1)) SendPreset(1);
             if (Pressed(Key.Digit2) || Pressed(Key.Numpad2)) SendPreset(2);
@@ -142,12 +170,59 @@ namespace Guardian.XR
                     TryPress(new Ray(xrRig.rightHand.position, xrRig.rightHand.forward));
                 return;
             }
-            Mouse pointer = Mouse.current;
-            if (pointer == null || !pointer.leftButton.wasPressedThisFrame || desktopCamera == null) return;
-            Vector2 mouse = pointer.position.ReadValue();
-            Vector2 gui = new Vector2(mouse.x, Screen.height - mouse.y);
-            if (windowRect.Contains(gui)) return;
+            Mouse pointerMouse = Mouse.current;
+            if (pointerMouse == null || !pointerMouse.leftButton.wasPressedThisFrame || desktopCamera == null) return;
+            if (IsPointerOverUi()) return;
+            Vector2 mouse = pointerMouse.position.ReadValue();
             TryPress(desktopCamera.ScreenPointToRay(new Vector3(mouse.x, mouse.y, 0f)));
+        }
+
+        private void UpdateHover(bool xr)
+        {
+            ClearHover();
+            bool showRay = xr && xrRig != null && xrRig.RightTracked && xrRig.rightHand != null;
+            Ray ray = default(Ray);
+            bool haveRay = false;
+            if (showRay)
+            {
+                ray = new Ray(xrRig.rightHand.position, xrRig.rightHand.forward);
+                haveRay = ray.direction.sqrMagnitude > 1e-8f;
+            }
+            else if (!xr && desktopCamera != null && Mouse.current != null && !IsPointerOverUi())
+            {
+                Vector2 mouse = Mouse.current.position.ReadValue();
+                ray = desktopCamera.ScreenPointToRay(new Vector3(mouse.x, mouse.y, 0f));
+                haveRay = true;
+            }
+            bool hasHit = false;
+            bool hitButton = false;
+            Vector3 point = default(Vector3);
+            if (haveRay)
+            {
+                RaycastHit hit;
+                if (Physics.Raycast(ray, out hit, 8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    hasHit = true;
+                    point = hit.point;
+                    PanelButton button = ButtonOn(hit.collider);
+                    if (button != null)
+                    {
+                        hitButton = true;
+                        button.SetHover(true);
+                    }
+                }
+            }
+            if (pointer != null)
+                pointer.Show(showRay, ray.origin, ray.direction, hasHit, point, hitButton);
+        }
+
+        private void ClearHover()
+        {
+            if (buttons == null) return;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i] != null) buttons[i].SetHover(false);
+            }
         }
 
         private void TryPress(Ray ray)
@@ -155,10 +230,17 @@ namespace Guardian.XR
             RaycastHit hit;
             if (!Physics.Raycast(ray, out hit, 8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 return;
-            PanelButton button = hit.collider.GetComponent<PanelButton>();
-            if (button == null) button = hit.collider.GetComponentInParent<PanelButton>();
+            PanelButton button = ButtonOn(hit.collider);
             if (button == null) return;
             Activate(button);
+        }
+
+        private static PanelButton ButtonOn(Collider collider)
+        {
+            if (collider == null) return null;
+            PanelButton button = collider.GetComponent<PanelButton>();
+            if (button == null) button = collider.GetComponentInParent<PanelButton>();
+            return button;
         }
 
         private void Activate(PanelButton button)
@@ -167,6 +249,10 @@ namespace Guardian.XR
             string action = button.action;
             if (action == "arm") SendCommand(session.RequestArm());
             else if (action == "disarm") SendCommand(session.RequestDisarm());
+            else if (action == "recenter")
+            {
+                if (contentAnchor != null) contentAnchor.Request();
+            }
             else if (action != null && action.StartsWith("preset:"))
             {
                 string preset = action.Substring("preset:".Length);
@@ -221,7 +307,7 @@ namespace Guardian.XR
             Debug.LogWarning("Guardian bridge: " + err);
         }
 
-        private void Render()
+        private void Render(bool xr)
         {
             Telemetry telemetry;
             double age;
@@ -231,28 +317,35 @@ namespace Guardian.XR
                 age = 0;
             }
             bool connected = client.Connected;
-            SourceKind kind = StatusFormatter.Kind(telemetry, connected, age);
-            bannerText = StatusFormatter.Banner(telemetry, connected, age);
-            if (statusPanel != null)
-                statusPanel.Render(telemetry, connected, age, lastReply);
-            if (benchView == null) return;
-            if (kind == SourceKind.Disconnected || telemetry == null)
-                benchView.Show(null, null, kind, null);
-            else
-                benchView.Show(telemetry.TargetNorm, telemetry.PositionNorm, kind, telemetry.ArmState);
+            // Side effects (latency graph, disarm alarm) only from telemetry that is current and from a known source.
+            bool current = StatusFormatter.Kind(telemetry, connected, age) != SourceKind.Disconnected;
+            FeedLatency(current ? telemetry : null);
+            NoteArm(current ? telemetry : null);
+            ConsoleState state = ConsoleModel.Build(telemetry, connected, age);
+            if (hud != null) hud.Apply(state, telemetry, latency, Time.unscaledTimeAsDouble, lastReply);
+            if (site != null) site.Apply(state, telemetry);
+            if (desktopOverlay != null)
+            {
+                desktopOverlay.SetDesktop(!xr);
+                bool commanding = !xr && (holdToCommand || (!TextFieldFocused() && Held(Key.Space)));
+                desktopOverlay.SetStatus(shaper.Current, commanding);
+            }
         }
 
-        private void UpdateHandRay(bool xr)
+        private void FeedLatency(Telemetry telemetry)
         {
-            if (handRay == null) return;
-            bool show = xr && xrRig != null && xrRig.rightHand != null;
-            handRay.enabled = show;
-            if (!show) return;
-            handRay.useWorldSpace = true;
-            Transform hand = xrRig.rightHand;
-            if (handRay.positionCount != 2) handRay.positionCount = 2;
-            handRay.SetPosition(0, hand.position);
-            handRay.SetPosition(1, hand.position + hand.forward * 3f);
+            if (telemetry == null || !telemetry.Seq.HasValue) return;
+            if (seenSeq.HasValue && seenSeq.Value == telemetry.Seq.Value) return;
+            seenSeq = telemetry.Seq;
+            latency.Add(Time.unscaledTimeAsDouble, telemetry.InfoAgeMs);
+        }
+
+        private void NoteArm(Telemetry telemetry)
+        {
+            string arm = telemetry != null ? telemetry.ArmState : null;
+            if ((lastArm == "ARMED" || lastArm == "FADING") && arm == "DISARMED" && uiSounds != null)
+                uiSounds.PlayAlert();
+            lastArm = arm;
         }
 
         private void OnApplicationPause(bool pause)
@@ -266,7 +359,11 @@ namespace Guardian.XR
         private void OnApplicationFocus(bool focus)
         {
             appFocused = focus;
-            if (focus) return;
+            if (focus)
+            {
+                if (contentAnchor != null) contentAnchor.Request();
+                return;
+            }
             // A window or headset app that is not in front must not keep commanding motion.
             holdToCommand = false;
             StopCommanding();
@@ -281,6 +378,14 @@ namespace Guardian.XR
             if (session == null || shaper == null) return;
             shaper.Latch();
             SendAll(session.Invalidate(shaper.Current));
+        }
+
+        private void OnDisable()
+        {
+            // A disabled controller stops updating: treat it like losing focus (stop, latch, disarm).
+            if (quitHandled) return;
+            holdToCommand = false;
+            StopCommanding();
         }
 
         private void OnApplicationQuit()
@@ -300,51 +405,37 @@ namespace Guardian.XR
             client = null;
         }
 
-        private void OnGUI()
-        {
-            if (xrRig != null && xrRig.XrActive) return;
-            if (session == null || client == null) return;
-            windowRect = GUILayout.Window(0x4758, windowRect, DrawDesktopWindow, "Guardian");
-        }
-
-        private void DrawDesktopWindow(int id)
-        {
-            GUILayout.Label(string.IsNullOrEmpty(bannerText) ? "WAITING FOR TELEMETRY" : bannerText);
-            GUILayout.BeginHorizontal();
-            urlField = GUILayout.TextField(urlField ?? "", GUILayout.MinWidth(200f));
-            if (GUILayout.Button("Reconnect", GUILayout.Width(96f)))
-                Reconnect();
-            GUILayout.EndHorizontal();
-            GUILayout.Label("target " + desktopSlider.ToString("0.00"));
-            desktopSlider = Clamp01(GUILayout.HorizontalSlider(desktopSlider, 0f, 1f));
-            holdToCommand = GUILayout.Toggle(holdToCommand, "hold to command");
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Arm")) SendCommand(session.RequestArm());
-            if (GUILayout.Button("Disarm")) SendCommand(session.RequestDisarm());
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Healthy")) SendCommand(session.SetFaultPreset("healthy"));
-            if (GUILayout.Button("100 ms")) SendCommand(session.SetFaultPreset("delay_100ms"));
-            if (GUILayout.Button("200 ms")) SendCommand(session.SetFaultPreset("delay_200ms"));
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("300 ms")) SendCommand(session.SetFaultPreset("delay_300ms"));
-            if (GUILayout.Button("Dropout")) SendCommand(session.SetFaultPreset("dropout"));
-            GUILayout.EndHorizontal();
-            GUI.DragWindow(new Rect(0f, 0f, 10000f, 18f));
-        }
-
         private void Reconnect()
         {
-            string trimmed = urlField == null ? "" : urlField.Trim();
+            string raw = desktopOverlay != null ? desktopOverlay.Url : "";
+            string trimmed = raw == null ? "" : raw.Trim();
             if (!GuardianConfig.IsWsUrl(trimmed))
             {
                 lastReply = "error: bridge URL must be ws://";
                 return;
             }
             GuardianConfig.SaveOverride(trimmed);
-            urlField = trimmed;
+            if (desktopOverlay != null) desktopOverlay.SetUrl(trimmed);
             client.Start(trimmed);
+        }
+
+        private static bool IsPointerOverUi()
+        {
+            EventSystem events = EventSystem.current;
+            if (events == null) return false;
+            Mouse mouse = Mouse.current;
+            if (mouse == null) return events.IsPointerOverGameObject();
+            return events.IsPointerOverGameObject(mouse.deviceId);
+        }
+
+        /// <summary>True while the bridge URL field is focused or selected, so typing never fires R/X/H shortcuts.</summary>
+        private bool TextFieldFocused()
+        {
+            if (desktopOverlay == null) return false;
+            if (desktopOverlay.UrlFocused) return true;
+            EventSystem events = EventSystem.current;
+            return events != null && desktopOverlay.urlField != null &&
+                   events.currentSelectedGameObject == desktopOverlay.urlField.gameObject;
         }
 
         private static bool Held(Key key)
@@ -357,11 +448,6 @@ namespace Guardian.XR
         {
             Keyboard kb = Keyboard.current;
             return kb != null && kb[key].wasPressedThisFrame;
-        }
-
-        private static bool TextFieldFocused()
-        {
-            return GUIUtility.keyboardControl != 0;
         }
 
         private static float Clamp01(float v)

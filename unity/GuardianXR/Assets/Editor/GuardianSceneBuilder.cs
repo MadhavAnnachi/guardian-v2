@@ -1,28 +1,29 @@
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using TMPro;
+using Guardian.Core;
 
 namespace Guardian.XR.Editor
 {
     /// <summary>
-    /// Builds GuardianLab from code. Re-running the menu overwrites the scene and its materials.
+    /// Builds GuardianLab from code. Re-running overwrites the scene and the generated assets.
     /// </summary>
     public static class GuardianSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/GuardianLab.unity";
 
-        private static readonly string[] ButtonLabels =
-        {
-            "Arm", "Disarm", "Healthy", "100 ms", "200 ms", "300 ms", "Dropout"
-        };
-
-        private static readonly string[] ButtonActions =
-        {
-            "arm", "disarm", "preset:healthy", "preset:delay_100ms",
-            "preset:delay_200ms", "preset:delay_300ms", "preset:dropout"
-        };
+        private static readonly Vector2 Mid = new Vector2(0.5f, 0.5f);
+        private static readonly Vector2 Left = new Vector2(0f, 0.5f);
+        private static readonly Vector2 Right = new Vector2(1f, 0.5f);
 
         [MenuItem("Guardian/Build GuardianLab Scene")]
         public static void BuildScene()
@@ -32,128 +33,67 @@ namespace Guardian.XR.Editor
                 Debug.LogError("Guardian: Build GuardianLab Scene cannot run in Play mode.");
                 return;
             }
+            if (AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/GuardianURP_Desktop.asset") == null)
+                GuardianProjectSetup.ConfigureRendering();
+            GuardianProjectSetup.ImportTmpEssentials();
 
-            EnsureFolder("Assets", "Materials");
+            EnsureFolder("Assets", "Generated");
+            EnsureFolder("Assets/Generated", "Meshes");
             EnsureFolder("Assets", "Scenes");
+            EnsureFolder("Assets", "Materials");
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
                 AssetDatabase.DeleteAsset(ScenePath);
+            DeleteLegacyMaterials();
 
-            Shader lit = FindLitShader();
-            Material benchMat = MakeMaterial("BenchBase", new Color(0.22f, 0.24f, 0.26f, 1f), lit, false);
-            Material wallMat = MakeMaterial("Wall", new Color(0.86f, 0.52f, 0.10f, 1f), lit, false);
-            Material ghostMat = MakeMaterial("GhostProbe", new Color(0.85f, 0.92f, 1f, 0.40f), lit, true);
-            Material actualMat = MakeMaterial("ActualProbe", new Color(0.45f, 0.45f, 0.45f, 1f), lit, false);
-            Material panelMat = MakeMaterial("PanelBackground", new Color(0.07f, 0.08f, 0.09f, 1f), lit, false);
-            Material buttonMat = MakeMaterial("Button", new Color(0.18f, 0.22f, 0.28f, 1f), lit, false);
-            Material handMat = MakeMaterial("Hand", new Color(0.72f, 0.74f, 0.76f, 1f), lit, false);
-            Material rayMat = MakeRayMaterial();
+            UiFactory.CreateFonts();
+            TextureFactory.BuildAll();
+            Materials mats = MakeMaterials();
 
-            var lightGo = new GameObject("Directional Light");
-            Light light = lightGo.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.1f;
-            light.shadows = LightShadows.Soft;
-            lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            var content = new GameObject("ContentRoot");
+            BuildEnvironment(content.transform, mats);
+            BuildTable(content.transform, mats);
+            BuildSite(content.transform, mats, out SiteView site, out TissueDeformer tissue);
+            var buttons = new List<PanelButton>();
+            ConsoleHud hud = BuildHud(content.transform, buttons);
+            BuildDock(content.transform, hud, buttons);
 
-            var rigGo = new GameObject("XR Rig");
-            XrRig xrRig = rigGo.AddComponent<XrRig>();
+            XrRig xrRig = BuildRig(out Camera camera, out PointerVisual pointer);
+            DesktopOverlay overlay = BuildOverlay();
+            BuildVolume();
+            ApplyEnvironment();
 
-            var cameraGo = new GameObject("Main Camera");
-            cameraGo.tag = "MainCamera";
-            cameraGo.transform.SetParent(rigGo.transform, false);
-            // Desktop pose only (XR overrides it with the head pose): standing eye height, a step
-            // back and pitched down so the whole panel and the bench fit a 60° view.
-            cameraGo.transform.localPosition = new Vector3(0f, 1.6f, -0.3f);
-            cameraGo.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
-            Camera camera = cameraGo.AddComponent<Camera>();
-            camera.nearClipPlane = 0.01f;
-            camera.fieldOfView = 60f;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.07f, 0.08f, 0.09f, 1f);
-            cameraGo.AddComponent<AudioListener>();
-
-            var handGo = new GameObject("RightHand");
-            handGo.transform.SetParent(rigGo.transform, false);
-            handGo.transform.localPosition = new Vector3(0.2f, 1.05f, 0.4f);
-            GameObject handVisual = Primitive(PrimitiveType.Capsule, "Visual", handGo.transform, handMat, false);
-            handVisual.transform.localScale = new Vector3(0.03f, 0.04f, 0.03f);
-            LineRenderer handRay = handGo.AddComponent<LineRenderer>();
-            handRay.useWorldSpace = true;
-            handRay.positionCount = 2;
-            handRay.startWidth = 0.003f;
-            handRay.endWidth = 0.0015f;
-            handRay.sharedMaterial = rayMat;
-            handRay.enabled = false;
-            handRay.shadowCastingMode = ShadowCastingMode.Off;
-            handRay.startColor = new Color(0.25f, 0.85f, 1f, 0.95f);
-            handRay.endColor = new Color(0.25f, 0.85f, 1f, 0.15f);
-            xrRig.head = cameraGo.transform;
-            xrRig.rightHand = handGo.transform;
-
-            var benchGo = new GameObject("Bench");
-            benchGo.transform.position = new Vector3(0f, 0.9f, 0.6f);
-            BenchView benchView = benchGo.AddComponent<BenchView>();
-            GameObject plate = Primitive(PrimitiveType.Cube, "Base", benchGo.transform, benchMat, false);
-            plate.transform.localScale = new Vector3(0.8f, 0.04f, 0.2f);
-
-            var originGo = new GameObject("BenchOrigin");
-            originGo.transform.SetParent(benchGo.transform, false);
-            originGo.transform.localPosition = new Vector3(-0.3f, 0.08f, 0f);
-
-            GameObject wall = Primitive(PrimitiveType.Cube, "Wall", benchGo.transform, wallMat, false);
-            wall.transform.localPosition = new Vector3(-0.09f, 0.08f, 0f);
-            wall.transform.localScale = new Vector3(0.012f, 0.12f, 0.2f);
-
-            GameObject ghost = Primitive(PrimitiveType.Sphere, "GhostProbe", benchGo.transform, ghostMat, false);
-            ghost.transform.localScale = new Vector3(0.05f, 0.05f, 0.05f);
-            ghost.transform.localPosition = new Vector3(-0.24f, 0.08f, 0f);
-            GameObject actual = Primitive(PrimitiveType.Sphere, "ActualProbe", benchGo.transform, actualMat, false);
-            actual.transform.localScale = new Vector3(0.05f, 0.05f, 0.05f);
-            actual.transform.localPosition = new Vector3(-0.3f, 0.08f, 0f);
-
-            benchView.benchOrigin = originGo.transform;
-            benchView.benchLengthMeters = 0.6f;
-            benchView.ghostProbe = ghost.transform;
-            benchView.actualProbe = actual.transform;
-            benchView.wall = wall.transform;
-            benchView.actualRenderer = actual.GetComponent<Renderer>();
-
-            // No rotation: the camera looks down +Z, and both the Quad front face and
-            // TextMesh's readable side face -Z, toward the camera. Text sits at -Z so it is
-            // in front of the background.
-            var panelGo = new GameObject("StatusPanel");
-            panelGo.transform.position = new Vector3(0f, 1.5f, 1.1f);
-            StatusPanel status = panelGo.AddComponent<StatusPanel>();
-            GameObject background = Primitive(PrimitiveType.Quad, "BannerBackground", panelGo.transform, panelMat, false);
-            background.transform.localScale = new Vector3(0.76f, 0.46f, 1f);
-            status.bannerBackground = background.GetComponent<Renderer>();
-            status.banner = AddText(panelGo.transform, "Banner", "WAITING FOR TELEMETRY", 48, 0.0055f, TextAnchor.UpperLeft, new Vector3(-0.35f, 0.21f, -0.012f));
-            status.body = AddText(panelGo.transform, "Body", "", 40, 0.0045f, TextAnchor.UpperLeft, new Vector3(-0.35f, 0.15f, -0.012f));
-
-            var buttons = new GameObject("Buttons");
-            buttons.transform.SetParent(panelGo.transform, false);
-            buttons.transform.localPosition = new Vector3(0f, -0.28f, 0f);
-            float pitch = 0.108f;
-            for (int i = 0; i < ButtonLabels.Length; i++)
-            {
-                float x = (i - 3) * pitch;
-                CreateButton(buttons.transform, ButtonLabels[i], ButtonActions[i], x, buttonMat);
-            }
+            var axis = new GameObject("ProbeAxis");
+            axis.transform.SetParent(content.transform, false);
+            axis.transform.localPosition = new Vector3(0f, SiteView.SurfaceY, SiteView.SiteZ);
+            axis.transform.localRotation = Quaternion.FromToRotation(Vector3.right, Vector3.down);
 
             var appGo = new GameObject("GuardianApp");
+            AudioSource audio = appGo.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f;
+            UiSounds sounds = appGo.AddComponent<UiSounds>();
+            ContentAnchor anchor = appGo.AddComponent<ContentAnchor>();
+            anchor.contentRoot = content.transform;
             GuardianApp app = appGo.AddComponent<GuardianApp>();
             app.xrRig = xrRig;
-            app.benchView = benchView;
-            app.statusPanel = status;
-            app.benchOrigin = originGo.transform;
+            app.hud = hud;
+            app.site = site;
+            app.desktopOverlay = overlay;
+            app.pointer = pointer;
+            app.contentAnchor = anchor;
+            app.uiSounds = sounds;
+            app.benchOrigin = axis.transform;
             app.desktopCamera = camera;
-            app.handRay = handRay;
+            app.buttons = buttons.ToArray();
+            if (pointer != null) pointer.faceCamera = camera.transform;
+            if (tissue != null) tissue.tipRadius = SiteView.TipRadius;
+
+            BuildEventSystem();
 
             EditorSceneManager.MarkSceneDirty(scene);
-            bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
-            if (!saved)
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {
                 Debug.LogError("Guardian: failed to save " + ScenePath);
                 return;
@@ -163,127 +103,628 @@ namespace Guardian.XR.Editor
             Debug.Log("Guardian: saved " + ScenePath + " and set it as the only build scene.");
         }
 
-        private static void CreateButton(Transform parent, string caption, string action, float x, Material material)
+        private struct Materials
         {
-            var root = new GameObject(caption);
-            root.transform.SetParent(parent, false);
-            root.transform.localPosition = new Vector3(x, 0f, 0f);
-            BoxCollider collider = root.AddComponent<BoxCollider>();
-            collider.size = new Vector3(0.10f, 0.046f, 0.03f);
-            GameObject visual = Primitive(PrimitiveType.Cube, "Visual", root.transform, material, false);
-            visual.transform.localScale = new Vector3(0.10f, 0.046f, 0.018f);
-            PanelButton button = root.AddComponent<PanelButton>();
-            button.action = action;
-            button.highlight = visual.GetComponent<Renderer>();
-            button.label = AddText(root.transform, "Label", caption, 36, 0.0055f, TextAnchor.MiddleCenter, new Vector3(0f, 0f, -0.02f));
+            public Material Floor, Ring, Anodised, Aluminium, Stainless, Drape, Pla, Tissue, Wall, Strip, LampFace, Ghost, Contact, Status, Ray, Reticle, Dash;
         }
 
-        private static TextMesh AddText(Transform parent, string name, string text, int fontSize, float characterSize, TextAnchor anchor, Vector3 localPosition)
+        private static Materials MakeMaterials()
+        {
+            Materials m;
+            m.Floor = MaterialFactory.Lit("Floor", ConsoleTheme.Floor, 0f, 0.35f, null, null, null, Color.black);
+            m.Ring = MaterialFactory.Lit("FloorRing", ConsoleTheme.Hex("#062028"), 0f, 0.4f, null, null, null, ConsoleTheme.Accent * 0.25f);
+            m.Anodised = MaterialFactory.Lit("Anodised", ConsoleTheme.Anodised, 0.6f, 0.5f, null, null, null, Color.black);
+            m.Aluminium = MaterialFactory.Lit("Aluminium", ConsoleTheme.Aluminium, 0.9f, 0.55f, null, null, null, Color.black);
+            m.Stainless = MaterialFactory.Lit("Stainless", ConsoleTheme.Stainless, 1f, 0.8f, null, null, null, Color.black);
+            m.Drape = MaterialFactory.Lit("Drape", ConsoleTheme.Drape, 0f, 0.18f, null, null, null, Color.black);
+            m.Pla = MaterialFactory.Lit("Pla", ConsoleTheme.Pla, 0f, 0.25f, null, null, null, Color.black);
+            m.Tissue = MaterialFactory.Lit("Tissue", Color.white, 0f, 0.72f, TextureFactory.TissueAlbedo, TextureFactory.TissueNormal, null, Color.black);
+            m.Wall = MaterialFactory.Lit("Wall", ConsoleTheme.Wall, 0f, 0.2f, null, null, null, Color.black);
+            m.Strip = MaterialFactory.Lit("WallStrip", ConsoleTheme.Hex("#062028"), 0f, 0.4f, null, null, null, ConsoleTheme.Accent * 0.45f);
+            m.LampFace = MaterialFactory.Lit("LampFace", ConsoleTheme.Lamp, 0f, 0.5f, TextureFactory.Glow, null, TextureFactory.Glow, ConsoleTheme.Lamp * 2f);
+            Color ghost = ConsoleTheme.Accent;
+            ghost.a = 0.28f;
+            m.Ghost = MaterialFactory.Unlit("GhostProbe", ghost, true, null);
+            Color contact = ConsoleTheme.Accent;
+            contact.a = 0.6f;
+            m.Contact = MaterialFactory.Unlit("ContactRing", contact, true, null);
+            m.Status = MaterialFactory.Lit("StatusStrip", ConsoleTheme.Tertiary, 0f, 0.4f, null, null, null, ConsoleTheme.Tertiary * 1.4f);
+            m.Ray = MaterialFactory.Unlit("PointerRay", Color.white, true, null);
+            m.Reticle = MaterialFactory.Unlit("Reticle", ConsoleTheme.Accent, false, null);
+            m.Dash = MaterialFactory.Unlit("SurfaceDash", ConsoleTheme.TextSecondary, true, TextureFactory.Dash);
+            return m;
+        }
+
+        private static void BuildEnvironment(Transform content, Materials mats)
+        {
+            Solid("Floor", MeshFactory.Disc(40f, 128), mats.Floor, content, new Vector3(0f, 0f, 0f), Quaternion.identity, false);
+            Solid("FloorRing", MeshFactory.Annulus(0.95f, 0.97f, 96), mats.Ring, content, new Vector3(0f, 0.004f, 0.62f), Quaternion.identity, false);
+
+            Solid("LampHead", MeshFactory.Cylinder(0.21f, 0.06f, 40), mats.Anodised, content, new Vector3(0f, 2.05f, 0.62f), Quaternion.identity, true);
+            Solid("LampFace", MeshFactory.Disc(0.17f, 32), mats.LampFace, content, new Vector3(0f, 2.019f, 0.62f), Quaternion.Euler(180f, 0f, 0f), false);
+            Solid("LampArm", MeshFactory.Cylinder(0.015f, 1.4f, 12), mats.Anodised, content, new Vector3(0f, 2.75f, 0.62f), Quaternion.identity, true);
+
+            var spotGo = new GameObject("SurgicalLight");
+            spotGo.transform.SetParent(content, false);
+            spotGo.transform.SetPositionAndRotation(new Vector3(0f, 2.01f, 0.62f), Quaternion.Euler(90f, 0f, 0f));
+            Light spot = spotGo.AddComponent<Light>();
+            spot.type = LightType.Spot;
+            spot.color = ConsoleTheme.Spot;
+            spot.intensity = 3.4f;
+            spot.range = 3f;
+            spot.spotAngle = 52f;
+            spot.innerSpotAngle = 28f;
+            spot.shadows = LightShadows.Soft;
+            spot.shadowStrength = 0.85f;
+
+            var fillGo = new GameObject("FillLight");
+            fillGo.transform.SetParent(content, false);
+            fillGo.transform.rotation = Quaternion.Euler(35f, -140f, 0f);
+            Light fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = ConsoleTheme.FillLight;
+            fill.intensity = 0.55f;
+            fill.shadows = LightShadows.None;
+
+        }
+
+        private static void BuildTable(Transform content, Materials mats)
+        {
+            const float z = 0.62f;
+            Solid("Pedestal", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.18f, 0.86f, 0.24f), 0.02f, 3), "Pedestal"), mats.Anodised, content, new Vector3(0f, 0.45f, z), Quaternion.identity, true);
+            Solid("BasePlate", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.46f, 0.04f, 0.40f), 0.008f, 2), "BasePlate"), mats.Anodised, content, new Vector3(0f, 0.02f, z), Quaternion.identity, true);
+            Solid("TableTop", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.74f, 0.05f, 0.52f), 0.012f, 3), "TableTop"), mats.Aluminium, content, new Vector3(0f, 0.905f, z), Quaternion.identity, true);
+            Solid("Drape", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.80f, 0.012f, 0.58f), 0.003f, 2), "Drape"), mats.Drape, content, new Vector3(0f, 0.936f, z), Quaternion.identity, true);
+            Mesh skirtX = SaveMesh(MeshFactory.Box(new Vector3(0.006f, 0.22f, 0.58f)), "SkirtX");
+            Mesh skirtZ = SaveMesh(MeshFactory.Box(new Vector3(0.80f, 0.22f, 0.006f)), "SkirtZ");
+            Solid("SkirtLeft", skirtX, mats.Drape, content, new Vector3(-0.40f, 0.832f, z), Quaternion.identity, true);
+            Solid("SkirtRight", skirtX, mats.Drape, content, new Vector3(0.40f, 0.832f, z), Quaternion.identity, true);
+            Solid("SkirtBack", skirtZ, mats.Drape, content, new Vector3(0f, 0.832f, z + 0.29f), Quaternion.identity, true);
+            Solid("SkirtFront", skirtZ, mats.Drape, content, new Vector3(0f, 0.832f, z - 0.29f), Quaternion.identity, true);
+        }
+
+        private static void BuildSite(Transform content, Materials mats, out SiteView site, out TissueDeformer deformer)
+        {
+            const float z = SiteView.SiteZ;
+            float wallY = 0.942f + 0.0175f;
+            Mesh longWall = SaveMesh(MeshFactory.RoundedBox(new Vector3(0.30f, 0.035f, 0.014f), 0.004f, 2), "TrayLong");
+            Mesh shortWall = SaveMesh(MeshFactory.RoundedBox(new Vector3(0.014f, 0.035f, 0.192f), 0.004f, 2), "TrayShort");
+            Solid("TrayBack", longWall, mats.Pla, content, new Vector3(0f, wallY, z + 0.103f), Quaternion.identity, true);
+            Solid("TrayFront", longWall, mats.Pla, content, new Vector3(0f, wallY, z - 0.103f), Quaternion.identity, true);
+            Solid("TrayLeft", shortWall, mats.Pla, content, new Vector3(-0.143f, wallY, z), Quaternion.identity, true);
+            Solid("TrayRight", shortWall, mats.Pla, content, new Vector3(0.143f, wallY, z), Quaternion.identity, true);
+
+            GameObject tissue = Solid("Tissue", SaveMesh(MeshFactory.Tissue(0.272f, 0.192f, 72, 52, 0.002f), "Tissue"), mats.Tissue, content, new Vector3(0f, SiteView.SurfaceY, z), Quaternion.identity, true);
+            deformer = tissue.AddComponent<TissueDeformer>();
+            deformer.tipRadius = SiteView.TipRadius;
+
+            // Side-mounted linear stage: column right of the tray, boom across to the probe carriage.
+            // Boom and carriage cast no shadow so the site stays readable; the probe shaft does.
+            Solid("ColumnFoot", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.11f, 0.016f, 0.13f), 0.005f, 2), "ColumnFoot"), mats.Anodised, content, new Vector3(0.255f, 0.950f, z), Quaternion.identity, true);
+            Solid("Column", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.044f, 0.42f, 0.056f), 0.010f, 3), "Column"), mats.Aluminium, content, new Vector3(0.255f, 1.168f, z), Quaternion.identity, false);
+            Solid("ColumnCap", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.060f, 0.05f, 0.07f), 0.010f, 3), "ColumnCap"), mats.Anodised, content, new Vector3(0.255f, 1.36f, z), Quaternion.identity, false);
+            Solid("Boom", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.25f, 0.030f, 0.040f), 0.009f, 3), "Boom"), mats.Aluminium, content, new Vector3(0.13f, 1.36f, z), Quaternion.identity, false);
+            GameObject carriage = Solid("Carriage", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.046f, 0.075f, 0.050f), 0.010f, 3), "Carriage"), mats.Anodised, content, new Vector3(0f, 1.335f, z), Quaternion.identity, false);
+            GameObject strip = Solid("StatusStrip", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.030f, 0.005f, 0.004f), 0.0015f, 2), "StatusStrip"), mats.Status, carriage.transform, new Vector3(0f, 0.018f, -0.026f), Quaternion.identity, false);
+            GameObject probe = Probe("Probe", 0.0045f, SiteView.TipRadius, mats.Stainless, content);
+            // Commanded position: a short translucent tip marker, so it never reads as a second instrument.
+            GameObject ghost = Probe("GhostProbe", 0.0045f * 1.25f, SiteView.TipRadius * 1.25f, mats.Ghost, content, 0.035f);
+            probe.SetActive(false);
+            ghost.SetActive(false);
+
+            GameObject ring = Solid("ContactRing", SaveMesh(MeshFactory.Annulus(0.012f, 0.016f, 32), "ContactRing"), mats.Contact, content, new Vector3(0f, SiteView.SurfaceY + 0.0015f, z), Quaternion.identity, false);
+            ring.SetActive(false);
+
+            LineRenderer surface = SurfaceLine(content, mats.Dash);
+            RectTransform tag = Tag(content, out TMP_Text tagText);
+            GameObject overlay = OverlayPlate(content);
+            RectTransform surfaceLabel = SurfaceCaption(content);
+
+            var siteGo = new GameObject("SurgicalSite");
+            siteGo.transform.SetParent(content, false);
+            site = siteGo.AddComponent<SiteView>();
+            site.probe = probe.transform;
+            site.ghost = ghost.transform;
+            site.contactRing = ring.transform;
+            site.contactRenderer = ring.GetComponent<Renderer>();
+            site.statusRenderer = strip.GetComponent<Renderer>();
+            site.tissue = deformer;
+            site.siteTag = tagText;
+            site.siteOverlay = overlay;
+            site.billboards = new Transform[] { tag, surfaceLabel };
+        }
+
+        private static GameObject Probe(string name, float shaftRadius, float tipRadius, Material material, Transform parent, float shaftLength = 0.40f)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = new Vector3(0f, SiteView.SurfaceY + 0.021f, SiteView.SiteZ);
+            Solid("Shaft", SaveMesh(MeshFactory.Cylinder(shaftRadius, shaftLength, 20), name + "Shaft"), material, root.transform, new Vector3(0f, tipRadius + shaftLength * 0.5f, 0f), Quaternion.identity, true);
+            Solid("Tip", SaveMesh(MeshFactory.Sphere(tipRadius, 12, 16), name + "Tip"), material, root.transform, new Vector3(0f, tipRadius, 0f), Quaternion.identity, true);
+            return root;
+        }
+
+        private static LineRenderer SurfaceLine(Transform content, Material material)
+        {
+            var go = new GameObject("TissueSurfaceLine");
+            go.transform.SetParent(content, false);
+            LineRenderer line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = false;
+            line.positionCount = 2;
+            line.SetPosition(0, new Vector3(0.145f, SiteView.SurfaceY + 0.0015f, SiteView.SiteZ - 0.09f));
+            line.SetPosition(1, new Vector3(0.145f, SiteView.SurfaceY + 0.0015f, SiteView.SiteZ + 0.09f));
+            line.startWidth = 0.0012f;
+            line.endWidth = 0.0012f;
+            line.sharedMaterial = material;
+            line.textureMode = LineTextureMode.Tile;
+            line.textureScale = new Vector2(8f, 1f);
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            return line;
+        }
+
+        private static RectTransform Tag(Transform content, out TMP_Text text)
+        {
+            Vector3 pos = new Vector3(-0.17f, 1.08f, 0.72f);
+            RectTransform canvas = UiFactory.WorldCanvas(content, "SiteTag", 240f, 32f, pos, YawAway(pos));
+            UiFactory.Image(canvas, "Plate", TextureFactory.Rounded, ConsoleTheme.Hex("#0E151D", 0.82f), 0f, 0f, 240f, 32f, true);
+            text = UiFactory.Text(canvas, "Label", "NO TELEMETRY", UiFactory.InterSemiBold, 16f, ConsoleTheme.Alert, TextAlignmentOptions.Center, 0f, 0f, 220f, 28f, 2f, false, Mid);
+            return canvas;
+        }
+
+        private static GameObject OverlayPlate(Transform content)
+        {
+            Vector3 pos = new Vector3(0f, 1.11f, SiteView.SiteZ - 0.04f);
+            RectTransform canvas = UiFactory.WorldCanvas(content, "SiteOverlay", 300f, 96f, pos, YawAway(pos));
+            UiFactory.Glass(canvas);
+            UiFactory.Text(canvas, "Title", "NO TELEMETRY", UiFactory.InterSemiBold, 18f, ConsoleTheme.Alert, TextAlignmentOptions.Center, 0f, 14f, 260f, 28f, 2f, false, Mid);
+            UiFactory.Text(canvas, "Detail", "QNX not connected \u2014 probe hidden", UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.Center, 0f, -16f, 270f, 24f, 0f, false, Mid);
+            return canvas.gameObject;
+        }
+
+        private static RectTransform SurfaceCaption(Transform content)
+        {
+            Vector3 pos = new Vector3(0.0f, SiteView.SurfaceY + 0.004f, SiteView.SiteZ - 0.128f);
+            RectTransform canvas = UiFactory.WorldCanvas(content, "SurfaceCaption", 200f, 20f, pos, YawAway(pos));
+            UiFactory.Text(canvas, "Label", "3D-PRINTED TISSUE PHANTOM", UiFactory.InterSemiBold, 9f, ConsoleTheme.TextSecondary, TextAlignmentOptions.Center, 0f, 0f, 200f, 18f, 4f, false, Mid);
+            return canvas;
+        }
+
+        private static ConsoleHud BuildHud(Transform content, List<PanelButton> buttons)
+        {
+            var hudGo = new GameObject("ConsoleHud");
+            hudGo.transform.SetParent(content, false);
+            ConsoleHud hud = hudGo.AddComponent<ConsoleHud>();
+            BuildHeader(content, hud);
+            BuildLink(content, hud);
+            BuildProbe(content, hud);
+            return hud;
+        }
+
+        private static void BuildHeader(Transform content, ConsoleHud hud)
+        {
+            Vector3 pos = new Vector3(0f, 1.50f, 1.06f);
+            RectTransform canvas = UiFactory.WorldCanvas(content, "Header", 860f, 88f, pos, FaceEye(pos));
+            UiFactory.Glass(canvas);
+            UiFactory.Image(canvas, "Mark", TextureFactory.Rounded, ConsoleTheme.Accent, -398f, 0f, 44f, 44f, true);
+            UiFactory.Text(canvas, "MarkLetter", "G", UiFactory.InterBold, 24f, ConsoleTheme.Ink, TextAlignmentOptions.Center, -398f, 1f, 44f, 44f, 0f, false, Mid);
+            UiFactory.Text(canvas, "Wordmark", "GUARDIAN", UiFactory.InterBold, 22f, ConsoleTheme.TextPrimary, TextAlignmentOptions.MidlineLeft, -364f, 11f, 300f, 28f, 10f, false, Left);
+            UiFactory.Text(canvas, "Subtitle", "Remote tissue palpation  \u00B7  safety-supervised teleoperation", UiFactory.InterMedium, 12f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -364f, -13f, 360f, 18f, 0.5f, false, Left);
+            Image badge = UiFactory.Image(canvas, "SourceBadge", TextureFactory.Rounded, ConsoleTheme.Divider, 110f, 0f, 260f, 40f, true);
+            hud.sourceFill = badge;
+            hud.sourceText = UiFactory.Text(canvas, "SourceText", "WAITING FOR TELEMETRY", UiFactory.InterSemiBold, 12f, ConsoleTheme.Tertiary, TextAlignmentOptions.Center, 110f, 0f, 250f, 32f, 1.5f, false, Mid);
+
+            Image arm = UiFactory.Image(canvas, "ArmBadge", TextureFactory.Rounded, ConsoleTheme.Divider, 330f, 0f, 168f, 48f, true);
+            hud.armFill = arm;
+            hud.armDot = UiFactory.Image(canvas, "ArmDot", TextureFactory.Circle, ConsoleTheme.Tertiary, 270f, 0f, 10f, 10f, false);
+            hud.armText = UiFactory.Text(canvas, "ArmText", "\u2014", UiFactory.InterSemiBold, 17f, ConsoleTheme.Tertiary, TextAlignmentOptions.Center, 342f, 0f, 130f, 36f, 3f, false, Mid);
+        }
+
+        private static void BuildLink(Transform content, ConsoleHud hud)
+        {
+            Vector3 pos = new Vector3(-0.56f, 1.24f, 0.90f);
+            RectTransform canvas = UiFactory.WorldCanvas(content, "LinkPanel", 360f, 430f, pos, FaceEye(pos));
+            UiFactory.Glass(canvas);
+            Title(canvas, "LINK HEALTH", -162f, 188f);
+            hud.infoAgeText = UiFactory.Text(canvas, "InfoAge", "\u2014", UiFactory.MonoSemiBold, 64f, ConsoleTheme.TextPrimary, TextAlignmentOptions.MidlineLeft, -162f, 139f, 230f, 72f, 0f, false, Left);
+            UiFactory.Text(canvas, "Ms", "ms", UiFactory.InterMedium, 16f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, 40f, 118f, 40f, 24f, 0f, false, Left);
+            UiFactory.Text(canvas, "InfoCaption", "Information age", UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -162f, 95f, 220f, 20f, 0f, false, Left);
+
+            RectTransform sparkRt = new GameObject("Sparkline", typeof(RectTransform), typeof(CanvasRenderer)).GetComponent<RectTransform>();
+            sparkRt.SetParent(canvas, false);
+            UiFactory.Place(sparkRt, 0f, 24f, 324f, 110f, Mid);
+            SparklineGraphic spark = sparkRt.gameObject.AddComponent<SparklineGraphic>();
+            spark.raycastTarget = false;
+            spark.color = Color.white;
+            hud.sparkline = spark;
+            UiFactory.Text(sparkRt, "FadeGuide", "fade starts", UiFactory.InterMedium, 10f, ConsoleTheme.Caution, TextAlignmentOptions.MidlineRight, 150f, -26f, 120f, 14f, 0f, false, Right);
+            UiFactory.Text(sparkRt, "DisarmGuide", "disarm", UiFactory.InterMedium, 10f, ConsoleTheme.Alert, TextAlignmentOptions.MidlineRight, 150f, 37f, 120f, 14f, 0f, false, Right);
+
+            UiFactory.Text(canvas, "AuthorityLabel", "Operator authority", UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -162f, -47f, 200f, 20f, 0f, false, Left);
+            hud.authorityText = UiFactory.Text(canvas, "AuthorityValue", "\u2014", UiFactory.MonoMedium, 14f, ConsoleTheme.TextPrimary, TextAlignmentOptions.MidlineRight, 162f, -47f, 120f, 20f, 0f, false, Right);
+            UiFactory.Image(canvas, "AuthorityTrack", TextureFactory.Rounded, ConsoleTheme.Divider, 0f, -66f, 324f, 10f, true);
+            Image fill = UiFactory.Image(canvas, "AuthorityFill", TextureFactory.Solid, ConsoleTheme.Divider, -162f, -66f, 8f, 10f, false);
+            RectTransform fillRt = fill.rectTransform;
+            fillRt.anchorMin = new Vector2(0f, 0.5f);
+            fillRt.anchorMax = new Vector2(0f, 0.5f);
+            fillRt.pivot = new Vector2(0f, 0.5f);
+            // Stretch inside the track instead of the panel. Reparent onto a full-width track created above.
+            RectTransform track = canvas.Find("AuthorityTrack") as RectTransform;
+            if (track != null)
+            {
+                fillRt.SetParent(track, false);
+                fillRt.anchorMin = new Vector2(0f, 0f);
+                fillRt.anchorMax = new Vector2(0f, 1f);
+                fillRt.offsetMin = Vector2.zero;
+                fillRt.offsetMax = Vector2.zero;
+            }
+            hud.authorityFill = fill;
+
+            UiFactory.Image(canvas, "Divider", TextureFactory.Solid, ConsoleTheme.Divider, 0f, -82f, 324f, 1f, false);
+            hud.linkAgeText = Row(canvas, "Link age", -101f);
+            hud.scenarioText = Row(canvas, "Network scenario", -123f);
+            hud.supervisorText = Row(canvas, "Supervisor", -145f);
+            hud.faultText = Row(canvas, "Fault", -167f);
+            hud.sessionText = Row(canvas, "Session", -189f);
+        }
+
+        private static void BuildProbe(Transform content, ConsoleHud hud)
+        {
+            Vector3 pos = new Vector3(0.56f, 1.24f, 0.90f);
+            RectTransform canvas = UiFactory.WorldCanvas(content, "ProbePanel", 360f, 430f, pos, FaceEye(pos));
+            UiFactory.Glass(canvas);
+            Title(canvas, "PROBE", -162f, 188f);
+
+            RectTransform track = UiFactory.Image(canvas, "GaugeTrack", TextureFactory.Rounded, ConsoleTheme.Hex("#16202A"), -134f, -12f, 52f, 300f, true).rectTransform;
+            UiFactory.Image(track, "TrackBorder", TextureFactory.Border, ConsoleTheme.PanelBorder, 0f, 0f, 52f, 300f, false);
+            Image below = UiFactory.Image(track, "BelowSurface", TextureFactory.Rounded, ConsoleTheme.Hex("#B9564F", 0.32f), 0f, 0f, 52f, 300f, false);
+            RectTransform belowRt = below.rectTransform;
+            belowRt.anchorMin = new Vector2(0f, 0f);
+            belowRt.anchorMax = new Vector2(1f, 0.65f);
+            belowRt.offsetMin = Vector2.zero;
+            belowRt.offsetMax = Vector2.zero;
+            RectTransform tick = UiFactory.Image(track, "SurfaceTick", TextureFactory.Solid, ConsoleTheme.TextSecondary, 0f, 45f, 68f, 1.5f, false).rectTransform;
+            tick.anchorMin = tick.anchorMax = Mid;
+            UiFactory.Text(track, "Retracted", "RETRACTED", UiFactory.InterSemiBold, 8f, ConsoleTheme.Tertiary, TextAlignmentOptions.Center, 0f, 160f, 80f, 12f, 2f, false, Mid);
+            UiFactory.Text(track, "Max", "MAX DEPTH", UiFactory.InterSemiBold, 8f, ConsoleTheme.Tertiary, TextAlignmentOptions.Center, 0f, -160f, 80f, 12f, 2f, false, Mid);
+            UiFactory.Text(track, "Surface", "SURFACE", UiFactory.InterSemiBold, 8f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, 34f, 45f, 60f, 12f, 2f, false, Left);
+
+            RectTransform actual = UiFactory.Image(track, "Actual", TextureFactory.Rounded, Color.white, 0f, 0f, 40f, 6f, false).rectTransform;
+            RectTransform commanded = UiFactory.Image(track, "Commanded", TextureFactory.Chevron, ConsoleTheme.Accent, 22f, 0f, 14f, 14f, false).rectTransform;
+            var gauge = canvas.gameObject.AddComponent<DepthGauge>();
+            gauge.track = track;
+            gauge.actualBar = actual;
+            gauge.commandedMark = commanded;
+            hud.depthGauge = gauge;
+
+            float x = -80f;
+            hud.indentationText = Readout(canvas, "Indentation", x, 150f);
+            hud.commandedText = Readout(canvas, "Commanded", x, 84f);
+            hud.tissueLoadText = Readout(canvas, ConsoleModel.TissueLoadLabel, x, 18f);
+            hud.forceSensorText = Readout(canvas, ConsoleModel.ForceSensorLabel, x, -48f);
+            hud.dutyText = Readout(canvas, "Motor duty", x, -114f);
+        }
+
+        private static void BuildDock(Transform content, ConsoleHud hud, List<PanelButton> buttons)
+        {
+            var canvas = UiFactory.WorldCanvas(content, "ControlDock", 804f, 150f, new Vector3(0f, 1.00f, 0.29f), Quaternion.Euler(50f, 0f, 0f));
+            UiFactory.Glass(canvas);
+            UiFactory.Text(canvas, "ScenarioTitle", "NETWORK SCENARIO", UiFactory.InterSemiBold, 11f, ConsoleTheme.TextSecondary, TextAlignmentOptions.Center, 116f, 49f, 380f, 16f, 8f, false, Mid);
+
+            PanelButton arm = UiFactory.Button(canvas, "Arm", "arm", PanelButton.Kind.Arm, "ARM", UiFactory.InterSemiBold, 16f, -314f, 1f, 140f, 64f);
+            PanelButton disarm = UiFactory.Button(canvas, "Disarm", "disarm", PanelButton.Kind.Disarm, "DISARM", UiFactory.InterSemiBold, 16f, -162f, 1f, 140f, 64f);
+            buttons.Add(arm);
+            buttons.Add(disarm);
+
+            string[] labels = { "Nominal", "+100 ms", "+200 ms", "+300 ms", "Dropout" };
+            string[] actions = { "preset:healthy", "preset:delay_100ms", "preset:delay_200ms", "preset:delay_300ms", "preset:dropout" };
+            var segments = new PanelButton[5];
+            float origin = -74f;
+            for (int i = 0; i < 5; i++)
+            {
+                float x = origin + 38f + i * 76f;
+                segments[i] = UiFactory.Button(canvas, labels[i], actions[i], PanelButton.Kind.Segment, labels[i], UiFactory.InterMedium, 12f, x, 1f, 76f, 44f);
+                buttons.Add(segments[i]);
+            }
+            hud.segments = segments;
+
+            PanelButton recenter = UiFactory.Button(canvas, "Recenter", "recenter", PanelButton.Kind.Utility, "", UiFactory.InterMedium, 12f, 354f, 1f, 60f, 44f);
+            recenter.icon = UiFactory.Image(recenter.GetComponent<RectTransform>(), "Icon", TextureFactory.Recenter, ConsoleTheme.Accent, 0f, 0f, 22f, 22f, false);
+            recenter.ApplyImmediate();
+            buttons.Add(recenter);
+
+            hud.toastText = UiFactory.Text(canvas, "Toast", "", UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -366f, -48f, 720f, 20f, 0f, false, Left);
+            hud.toastText.color = ConsoleTheme.Hex("#8A9AA8", 0f);
+        }
+
+        private static XrRig BuildRig(out Camera camera, out PointerVisual pointer)
+        {
+            var rig = new GameObject("XR Rig");
+            XrRig xr = rig.AddComponent<XrRig>();
+
+            var cameraGo = new GameObject("Main Camera");
+            cameraGo.tag = "MainCamera";
+            cameraGo.transform.SetParent(rig.transform, false);
+            cameraGo.transform.localPosition = new Vector3(0f, 1.60f, -0.46f);
+            cameraGo.transform.localRotation = Quaternion.Euler(21f, 0f, 0f);
+            camera = cameraGo.AddComponent<Camera>();
+            camera.nearClipPlane = 0.01f;
+            camera.farClipPlane = 30f;
+            camera.fieldOfView = 50f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = ConsoleTheme.Background;
+            camera.allowHDR = true;
+            camera.allowMSAA = true;
+            cameraGo.AddComponent<AudioListener>();
+            UniversalAdditionalCameraData extra = cameraGo.AddComponent<UniversalAdditionalCameraData>();
+            extra.renderPostProcessing = true;
+            xr.head = cameraGo.transform;
+
+            var hand = new GameObject("RightHand");
+            hand.transform.SetParent(rig.transform, false);
+            hand.transform.localPosition = new Vector3(0.22f, 1.15f, 0.35f);
+            Mesh body = SaveMesh(MeshFactory.RoundedBox(new Vector3(0.035f, 0.025f, 0.11f), 0.006f, 3), "ControllerBody");
+            Material anodised = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Generated/Anodised.mat");
+            Material ringMat = MaterialFactory.Lit("ControllerRing", ConsoleTheme.Hex("#062028"), 0f, 0.45f, null, null, null, ConsoleTheme.Accent * 0.9f);
+            Solid("Body", body, anodised, hand.transform, new Vector3(0f, 0f, 0.02f), Quaternion.identity, true);
+            Solid("Ring", SaveMesh(MeshFactory.Annulus(0.016f, 0.020f, 24), "ControllerRing"), ringMat, hand.transform, new Vector3(0f, 0f, 0.04f), Quaternion.Euler(90f, 0f, 0f), false);
+
+            LineRenderer line = hand.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.positionCount = 2;
+            line.startWidth = 0.002f;
+            line.endWidth = 0.0005f;
+            line.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Generated/PointerRay.mat");
+            line.enabled = false;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.numCapVertices = 2;
+            Gradient gradient = new Gradient();
+            Color cyan = ConsoleTheme.Accent;
+            gradient.SetKeys(
+                new[] { new GradientColorKey(cyan, 0f), new GradientColorKey(cyan, 1f) },
+                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) });
+            line.colorGradient = gradient;
+
+            GameObject reticle = Solid("Reticle", SaveMesh(MeshFactory.Disc(0.004f, 20), "Reticle"), AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Generated/Reticle.mat"), rig.transform, new Vector3(0f, 0f, 0f), Quaternion.identity, false);
+            reticle.SetActive(false);
+
+            pointer = hand.AddComponent<PointerVisual>();
+            pointer.line = line;
+            pointer.reticle = reticle.transform;
+            xr.rightHand = hand.transform;
+            return xr;
+        }
+
+        private static DesktopOverlay BuildOverlay()
+        {
+            var root = new GameObject("DesktopOverlay", typeof(RectTransform));
+            Canvas canvas = root.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 20;
+            canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+            CanvasScaler scaler = root.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            root.AddComponent<GraphicRaycaster>();
+            RectTransform rootRt = root.GetComponent<RectTransform>();
+
+            var bar = new GameObject("HintBar", typeof(RectTransform), typeof(CanvasRenderer));
+            RectTransform barRt = bar.GetComponent<RectTransform>();
+            barRt.SetParent(rootRt, false);
+            barRt.anchorMin = new Vector2(0.5f, 0f);
+            barRt.anchorMax = new Vector2(0.5f, 0f);
+            barRt.pivot = new Vector2(0.5f, 0f);
+            barRt.anchoredPosition = new Vector2(0f, 20f);
+            barRt.sizeDelta = new Vector2(1280f, 64f);
+            Image barImage = bar.AddComponent<Image>();
+            barImage.sprite = TextureFactory.Rounded;
+            barImage.type = Image.Type.Sliced;
+            barImage.color = ConsoleTheme.Panel;
+            barImage.raycastTarget = true;
+            Image barBorder = UiFactory.Image(barRt, "Border", TextureFactory.Border, ConsoleTheme.PanelBorder, 0f, 0f, 1280f, 64f, true);
+            barBorder.rectTransform.anchorMin = Vector2.zero;
+            barBorder.rectTransform.anchorMax = Vector2.one;
+            barBorder.rectTransform.offsetMin = Vector2.zero;
+            barBorder.rectTransform.offsetMax = Vector2.zero;
+
+            string[] hints = { "Hold SPACE command", "\u2191 \u2193 / scroll  probe depth", "R arm", "X disarm", "0\u20134 scenario", "H latch hold", "F2 bridge" };
+            float x = -560f;
+            for (int i = 0; i < hints.Length; i++)
+            {
+                float w = 16f + hints[i].Length * 7.2f;
+                Image cap = UiFactory.Image(barRt, "Key" + i, TextureFactory.Rounded, ConsoleTheme.Hex("#10161D"), x + w * 0.5f, 0f, w, 36f, true);
+                cap.raycastTarget = true;
+                UiFactory.Text(barRt, "KeyLabel" + i, hints[i], UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.Center, x + w * 0.5f, 0f, w - 8f, 28f, 0f, false, Mid);
+                x += w + 8f;
+            }
+
+            TMP_Text input = UiFactory.Text(barRt, "Input", "Input 0 %", UiFactory.MonoMedium, 14f, ConsoleTheme.TextPrimary, TextAlignmentOptions.MidlineRight, 470f, 0f, 140f, 28f, 0f, false, Right);
+            Image pill = UiFactory.Image(barRt, "Commanding", TextureFactory.Rounded, ConsoleTheme.Accent, 560f, 0f, 150f, 32f, true);
+            UiFactory.Text(pill.rectTransform, "CommandingLabel", "COMMANDING", UiFactory.InterSemiBold, 12f, ConsoleTheme.Ink, TextAlignmentOptions.Center, 0f, 0f, 140f, 24f, 1.5f, false, Mid);
+            pill.gameObject.SetActive(false);
+
+            GameObject card = BridgeCard(rootRt, out TMP_InputField field, out Button reconnect);
+            card.SetActive(false);
+
+            var overlay = root.AddComponent<DesktopOverlay>();
+            overlay.root = root;
+            overlay.inputText = input;
+            overlay.commandingPill = pill.gameObject;
+            overlay.bridgeCard = card;
+            overlay.urlField = field;
+            overlay.reconnectButton = reconnect;
+            return overlay;
+        }
+
+        private static GameObject BridgeCard(RectTransform parent, out TMP_InputField field, out Button reconnect)
+        {
+            var card = new GameObject("BridgeCard", typeof(RectTransform), typeof(CanvasRenderer));
+            RectTransform rt = card.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-24f, -24f);
+            rt.sizeDelta = new Vector2(440f, 132f);
+            Image bg = card.AddComponent<Image>();
+            bg.sprite = TextureFactory.Rounded;
+            bg.type = Image.Type.Sliced;
+            bg.color = ConsoleTheme.Panel;
+            bg.raycastTarget = true;
+            UiFactory.Text(rt, "Title", "BRIDGE", UiFactory.InterSemiBold, 12f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -200f, 42f, 160f, 18f, 8f, false, Left);
+
+            var fieldGo = new GameObject("UrlField", typeof(RectTransform), typeof(CanvasRenderer));
+            RectTransform fieldRt = fieldGo.GetComponent<RectTransform>();
+            fieldRt.SetParent(rt, false);
+            UiFactory.Place(fieldRt, -28f, -16f, 280f, 40f, Mid);
+            Image fieldBg = fieldGo.AddComponent<Image>();
+            fieldBg.sprite = TextureFactory.Rounded;
+            fieldBg.type = Image.Type.Sliced;
+            fieldBg.color = ConsoleTheme.Hex("#10161D");
+            fieldBg.raycastTarget = true;
+            TMP_Text value = UiFactory.Text(fieldRt, "Text", "", UiFactory.MonoMedium, 14f, ConsoleTheme.TextPrimary, TextAlignmentOptions.MidlineLeft, -130f, 0f, 250f, 28f, 0f, false, Left);
+            value.raycastTarget = false;
+            TMP_Text placeholder = UiFactory.Text(fieldRt, "Placeholder", "ws://127.0.0.1:47471", UiFactory.MonoMedium, 14f, ConsoleTheme.Tertiary, TextAlignmentOptions.MidlineLeft, -130f, 0f, 250f, 28f, 0f, false, Left);
+            placeholder.fontStyle = FontStyles.Italic;
+            placeholder.raycastTarget = false;
+            field = fieldGo.AddComponent<TMP_InputField>();
+            field.textViewport = value.rectTransform;
+            field.textComponent = value;
+            field.placeholder = placeholder;
+            field.targetGraphic = fieldBg;
+            field.caretColor = ConsoleTheme.Accent;
+            field.selectionColor = ConsoleTheme.Hex("#3CC8F0", 0.28f);
+            field.lineType = TMP_InputField.LineType.SingleLine;
+
+            var buttonGo = new GameObject("Reconnect", typeof(RectTransform), typeof(CanvasRenderer));
+            RectTransform buttonRt = buttonGo.GetComponent<RectTransform>();
+            buttonRt.SetParent(rt, false);
+            UiFactory.Place(buttonRt, 156f, -16f, 120f, 40f, Mid);
+            Image buttonImage = buttonGo.AddComponent<Image>();
+            buttonImage.sprite = TextureFactory.Rounded;
+            buttonImage.type = Image.Type.Sliced;
+            buttonImage.color = ConsoleTheme.Divider;
+            buttonImage.raycastTarget = true;
+            UiFactory.Text(buttonRt, "Label", "Reconnect", UiFactory.InterMedium, 14f, ConsoleTheme.TextPrimary, TextAlignmentOptions.Center, 0f, 0f, 110f, 28f, 0f, false, Mid);
+            reconnect = buttonGo.AddComponent<Button>();
+            reconnect.targetGraphic = buttonImage;
+            return card;
+        }
+
+        private static void BuildVolume()
+        {
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/GuardianPost.asset");
+            if (profile == null)
+            {
+                Debug.LogWarning("Guardian: GuardianPost volume profile is missing. Run Guardian/Configure Project.");
+                return;
+            }
+            var go = new GameObject("Global Volume");
+            Volume volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = profile;
+        }
+
+        private static void ApplyEnvironment()
+        {
+            RenderSettings.skybox = null;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Exponential;
+            RenderSettings.fogDensity = 0.32f;
+            RenderSettings.fogColor = ConsoleTheme.Background;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ConsoleTheme.Sky;
+            RenderSettings.ambientEquatorColor = ConsoleTheme.Equator;
+            RenderSettings.ambientGroundColor = ConsoleTheme.Ground;
+            RenderSettings.ambientIntensity = 1f;
+        }
+
+        private static void BuildEventSystem()
+        {
+            var go = new GameObject("EventSystem");
+            go.AddComponent<EventSystem>();
+            InputSystemUIInputModule module = go.AddComponent<InputSystemUIInputModule>();
+            MethodInfo assign = typeof(InputSystemUIInputModule).GetMethod("AssignDefaultActions", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (assign != null) assign.Invoke(module, null);
+            else Debug.Log("Guardian: InputSystemUIInputModule has no AssignDefaultActions; the module default actions are left as added.");
+        }
+
+        private static void Title(RectTransform parent, string text, float x, float y)
+        {
+            UiFactory.Text(parent, "Title", text, UiFactory.InterSemiBold, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, x, y, 220f, 20f, 8f, false, Left);
+        }
+
+        private static TMP_Text Row(RectTransform parent, string caption, float y)
+        {
+            UiFactory.Text(parent, caption + "Label", caption, UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -162f, y, 170f, 20f, 0f, false, Left);
+            return UiFactory.Text(parent, caption + "Value", "\u2014", UiFactory.MonoMedium, 14f, ConsoleTheme.TextPrimary, TextAlignmentOptions.MidlineRight, 162f, y, 160f, 20f, 0f, false, Right);
+        }
+
+        private static TMP_Text Readout(RectTransform parent, string caption, float x, float y)
+        {
+            UiFactory.Text(parent, caption + "Label", caption, UiFactory.InterMedium, 12f, ConsoleTheme.TextSecondary, TextAlignmentOptions.TopLeft, x, y, 230f, 16f, 0f, true, new Vector2(0f, 1f));
+            return UiFactory.Text(parent, caption + "Value", "\u2014", UiFactory.MonoMedium, 18f, ConsoleTheme.TextPrimary, TextAlignmentOptions.TopLeft, x, y - 18f, 230f, 28f, 0f, true, new Vector2(0f, 1f));
+        }
+
+        /// <summary>Panel normal points from the nominal eye to the panel (yaw and pitch), so text is square-on in the headset.</summary>
+        private static Quaternion FaceEye(Vector3 worldPos)
+        {
+            Vector3 away = worldPos - new Vector3(0f, 1.57f, -0.18f);
+            if (away.sqrMagnitude < 1e-8f) away = Vector3.forward;
+            return Quaternion.LookRotation(away.normalized, Vector3.up);
+        }
+
+        private static Quaternion YawAway(Vector3 worldPos)
+        {
+            Vector3 away = worldPos - new Vector3(0f, 1.55f, 0f);
+            away.y = 0f;
+            if (away.sqrMagnitude < 1e-8f) away = Vector3.forward;
+            return Quaternion.LookRotation(away.normalized, Vector3.up);
+        }
+
+        private static GameObject Solid(string name, Mesh mesh, Material material, Transform parent, Vector3 localPos, Quaternion localRot, bool cast)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPosition;
-            go.transform.localRotation = Quaternion.identity;
-            TextMesh mesh = go.AddComponent<TextMesh>();
-            mesh.text = text;
-            mesh.fontSize = fontSize;
-            mesh.characterSize = characterSize;
-            mesh.anchor = anchor;
-            mesh.alignment = anchor == TextAnchor.MiddleCenter ? TextAlignment.Center : TextAlignment.Left;
-            mesh.color = Color.white;
-            mesh.richText = false;
-            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
-            if (renderer != null)
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-            return mesh;
-        }
-
-        private static GameObject Primitive(PrimitiveType type, string name, Transform parent, Material material, bool keepCollider)
-        {
-            GameObject go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            if (!keepCollider)
-            {
-                Collider collider = go.GetComponent<Collider>();
-                if (collider != null) Object.DestroyImmediate(collider);
-            }
-            Renderer renderer = go.GetComponent<Renderer>();
-            if (renderer != null)
-            {
-                renderer.sharedMaterial = material;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-            }
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            MeshFilter filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = cast ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
             return go;
         }
 
-        private static Shader FindLitShader()
+        private static Mesh SaveMesh(Mesh mesh, string name)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader != null) return shader;
-            shader = Shader.Find("Standard");
-            if (shader != null) return shader;
-            Debug.LogError("Guardian: neither URP/Lit nor Standard was found.");
-            return Shader.Find("Sprites/Default");
-        }
-
-        private static Material MakeRayMaterial()
-        {
-            Shader shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Unlit/Color");
-            if (shader == null) shader = FindLitShader();
-            return MakeMaterial("Ray", new Color(0.25f, 0.85f, 1f, 0.9f), shader, true);
-        }
-
-        private static Material MakeMaterial(string name, Color color, Shader shader, bool transparent)
-        {
-            string path = "Assets/Materials/" + name + ".mat";
-            if (shader == null)
-            {
-                Debug.LogError("Guardian: no shader for material " + name);
-                return null;
-            }
-            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null)
+            mesh.name = name;
+            string path = "Assets/Generated/Meshes/" + name + ".asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(path) != null)
                 AssetDatabase.DeleteAsset(path);
-            var material = new Material(shader);
-            material.name = name;
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
-            if (transparent) MakeTransparent(material);
-            AssetDatabase.CreateAsset(material, path);
-            return AssetDatabase.LoadAssetAtPath<Material>(path);
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
         }
 
-        private static void MakeTransparent(Material material)
+        private static void DeleteLegacyMaterials()
         {
-            if (material.HasProperty("_Surface"))
+            if (!AssetDatabase.IsValidFolder("Assets/Materials")) return;
+            string[] guids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/Materials" });
+            for (int i = 0; i < guids.Length; i++)
             {
-                material.SetFloat("_Surface", 1f);
-                material.SetFloat("_Blend", 0f);
-                material.SetOverrideTag("RenderType", "Transparent");
-                material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                material.SetInt("_ZWrite", 0);
-                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-                material.renderQueue = (int)RenderQueue.Transparent;
-                return;
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]).Replace('\\', '/');
+                if (path.Contains("/Generated/")) continue;
+                AssetDatabase.DeleteAsset(path);
             }
-            if (!material.HasProperty("_Mode")) return;
-            material.SetFloat("_Mode", 3f);
-            material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            material.SetInt("_ZWrite", 0);
-            material.DisableKeyword("_ALPHATEST_ON");
-            material.EnableKeyword("_ALPHABLEND_ON");
-            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-            material.renderQueue = (int)RenderQueue.Transparent;
         }
 
-        private static void EnsureFolder(string parent, string child)
+        private static void EnsureFolder(string parent, string name)
         {
-            if (!AssetDatabase.IsValidFolder(parent + "/" + child))
-                AssetDatabase.CreateFolder(parent, child);
+            if (!AssetDatabase.IsValidFolder(parent + "/" + name))
+                AssetDatabase.CreateFolder(parent, name);
         }
     }
 }
