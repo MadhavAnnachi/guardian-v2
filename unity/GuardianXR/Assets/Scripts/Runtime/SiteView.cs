@@ -20,7 +20,7 @@ namespace Guardian.XR
         public Transform contactRing;
         public Renderer contactRenderer;
         public Renderer statusRenderer;
-        public TissueDeformer tissue;
+        public TissueDeformer[] tissues;
         public TMP_Text siteTag;
         public GameObject siteOverlay;
         public Transform[] billboards;
@@ -55,7 +55,14 @@ namespace Guardian.XR
                 double? mm = ProcedureGeometry.IndentationMm(position);
                 if (mm.HasValue) depth = (float)(mm.Value / 1000.0);
             }
-            if (tissue != null) tissue.Apply(depth, 0f, 0f);
+            TissueDeformer[] skin = tissues;
+            if (skin != null)
+            {
+                for (int i = 0; i < skin.Length; i++)
+                {
+                    if (skin[i] != null) skin[i].Apply(depth, 0f, 0f);
+                }
+            }
 
             if (siteOverlay != null)
             {

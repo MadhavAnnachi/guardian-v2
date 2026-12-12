@@ -19,7 +19,7 @@ namespace Guardian.XR
         public static readonly Color Caution = Hex("#F2A93B");
         public static readonly Color Alert = Hex("#F05A55");
         public static readonly Color Simulation = Hex("#9B7BFF");
-        public static readonly Color Drape = Hex("#17474D");
+        public static readonly Color Drape = Hex("#1D5664");
         public static readonly Color Pla = Hex("#D9DDE0");
         public static readonly Color Aluminium = Hex("#B9C0C7");
         public static readonly Color Anodised = Hex("#2A3138");
@@ -27,6 +27,13 @@ namespace Guardian.XR
         public static readonly Color Tissue = Hex("#B9564F");
         public static readonly Color TissueVein = Hex("#6E2427");
         public static readonly Color TissuePatch = Hex("#D98C7A");
+        public static readonly Color Skin = Hex("#C99A84");
+        public static readonly Color SkinKnee = Hex("#BC8572");
+        public static readonly Color Iodine = Hex("#9A4A1E");
+        public static readonly Color SkinMarker = Hex("#5B3C8C");
+        public static readonly Color Towel = Hex("#5E8FA8");
+        public static readonly Color Stockinette = Hex("#E9E4DA");
+        public static readonly Color RobotWhite = Hex("#E9EDF0");
         public static readonly Color Wall = Hex("#141B23");
         public static readonly Color Lamp = Hex("#FFF4E0");
         public static readonly Color Spot = Hex("#FFF1DE");

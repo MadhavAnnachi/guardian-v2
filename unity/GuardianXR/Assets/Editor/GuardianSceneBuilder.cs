@@ -54,7 +54,7 @@ namespace Guardian.XR.Editor
             var content = new GameObject("ContentRoot");
             BuildEnvironment(content.transform, mats);
             BuildTable(content.transform, mats);
-            BuildSite(content.transform, mats, out SiteView site, out TissueDeformer tissue);
+            BuildSite(content.transform, mats, out SiteView site, out TissueDeformer[] tissues);
             var buttons = new List<PanelButton>();
             ConsoleHud hud = BuildHud(content.transform, buttons);
             BuildDock(content.transform, hud, buttons);
@@ -88,7 +88,11 @@ namespace Guardian.XR.Editor
             app.desktopCamera = camera;
             app.buttons = buttons.ToArray();
             if (pointer != null) pointer.faceCamera = camera.transform;
-            if (tissue != null) tissue.tipRadius = SiteView.TipRadius;
+            if (tissues != null)
+            {
+                for (int i = 0; i < tissues.Length; i++)
+                    if (tissues[i] != null) tissues[i].tipRadius = SiteView.TipRadius;
+            }
 
             BuildEventSystem();
 
@@ -105,7 +109,7 @@ namespace Guardian.XR.Editor
 
         private struct Materials
         {
-            public Material Floor, Ring, Anodised, Aluminium, Stainless, Drape, Pla, Tissue, Wall, Strip, LampFace, Ghost, Contact, Status, Ray, Reticle, Dash;
+            public Material Floor, Ring, Anodised, Aluminium, Stainless, Drape, Leg, Towel, TowelHem, Stockinette, Robot, RobotStripe, Wall, Strip, LampFace, Ghost, Contact, Status, Ray, Reticle;
         }
 
         private static Materials MakeMaterials()
@@ -116,9 +120,22 @@ namespace Guardian.XR.Editor
             m.Anodised = MaterialFactory.Lit("Anodised", ConsoleTheme.Anodised, 0.6f, 0.5f, null, null, null, Color.black);
             m.Aluminium = MaterialFactory.Lit("Aluminium", ConsoleTheme.Aluminium, 0.9f, 0.55f, null, null, null, Color.black);
             m.Stainless = MaterialFactory.Lit("Stainless", ConsoleTheme.Stainless, 1f, 0.8f, null, null, null, Color.black);
-            m.Drape = MaterialFactory.Lit("Drape", ConsoleTheme.Drape, 0f, 0.18f, null, null, null, Color.black);
-            m.Pla = MaterialFactory.Lit("Pla", ConsoleTheme.Pla, 0f, 0.25f, null, null, null, Color.black);
-            m.Tissue = MaterialFactory.Lit("Tissue", Color.white, 0f, 0.72f, TextureFactory.TissueAlbedo, TextureFactory.TissueNormal, null, Color.black);
+            m.Drape = MaterialFactory.Lit("Drape", ConsoleTheme.Drape, 0f, 0.18f, null, TextureFactory.Cloth, null, Color.black, true);
+            m.Drape.SetTextureScale("_BaseMap", new Vector2(16f, 12f));
+            m.Drape.SetFloat("_BumpScale", 0.35f);
+            m.Leg = MaterialFactory.Lit("Leg", Color.white, 0f, 0.42f, TextureFactory.LegAlbedo, TextureFactory.LegNormal, null, Color.black);
+            m.Leg.SetFloat("_BumpScale", 0.45f);
+            m.Towel = MaterialFactory.Lit("Towel", ConsoleTheme.Towel, 0f, 0.1f, null, TextureFactory.Cloth, null, Color.black, true);
+            m.Towel.SetTextureScale("_BaseMap", new Vector2(6f, 6f));
+            m.Towel.SetFloat("_BumpScale", 0.5f);
+            m.TowelHem = MaterialFactory.Lit("TowelHem", ConsoleTheme.Hex("#2C4A58"), 0f, 0.1f, null, TextureFactory.Cloth, null, Color.black, true);
+            m.TowelHem.SetTextureScale("_BaseMap", new Vector2(6f, 6f));
+            m.TowelHem.SetFloat("_BumpScale", 0.5f);
+            m.Stockinette = MaterialFactory.Lit("Stockinette", ConsoleTheme.Stockinette, 0f, 0.1f, null, TextureFactory.Cloth, null, Color.black, true);
+            m.Stockinette.SetTextureScale("_BaseMap", new Vector2(6f, 6f));
+            m.Stockinette.SetFloat("_BumpScale", 0.4f);
+            m.Robot = MaterialFactory.Lit("Robot", ConsoleTheme.RobotWhite, 0f, 0.55f, null, null, null, Color.black);
+            m.RobotStripe = MaterialFactory.Lit("RobotStripe", ConsoleTheme.Accent, 0f, 0.45f, null, null, null, ConsoleTheme.Accent * 1.6f);
             m.Wall = MaterialFactory.Lit("Wall", ConsoleTheme.Wall, 0f, 0.2f, null, null, null, Color.black);
             m.Strip = MaterialFactory.Lit("WallStrip", ConsoleTheme.Hex("#062028"), 0f, 0.4f, null, null, null, ConsoleTheme.Accent * 0.45f);
             m.LampFace = MaterialFactory.Lit("LampFace", ConsoleTheme.Lamp, 0f, 0.5f, TextureFactory.Glow, null, TextureFactory.Glow, ConsoleTheme.Lamp * 2f);
@@ -131,7 +148,6 @@ namespace Guardian.XR.Editor
             m.Status = MaterialFactory.Lit("StatusStrip", ConsoleTheme.Tertiary, 0f, 0.4f, null, null, null, ConsoleTheme.Tertiary * 1.4f);
             m.Ray = MaterialFactory.Unlit("PointerRay", Color.white, true, null);
             m.Reticle = MaterialFactory.Unlit("Reticle", ConsoleTheme.Accent, false, null);
-            m.Dash = MaterialFactory.Unlit("SurfaceDash", ConsoleTheme.TextSecondary, true, TextureFactory.Dash);
             return m;
         }
 
@@ -152,8 +168,8 @@ namespace Guardian.XR.Editor
             spot.color = ConsoleTheme.Spot;
             spot.intensity = 3.4f;
             spot.range = 3f;
-            spot.spotAngle = 52f;
-            spot.innerSpotAngle = 28f;
+            spot.spotAngle = 74f;
+            spot.innerSpotAngle = 44f;
             spot.shadows = LightShadows.Soft;
             spot.shadowStrength = 0.85f;
 
@@ -170,41 +186,47 @@ namespace Guardian.XR.Editor
 
         private static void BuildTable(Transform content, Materials mats)
         {
+            const float cx = -0.12f;
             const float z = 0.62f;
-            Solid("Pedestal", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.18f, 0.86f, 0.24f), 0.02f, 3), "Pedestal"), mats.Anodised, content, new Vector3(0f, 0.45f, z), Quaternion.identity, true);
-            Solid("BasePlate", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.46f, 0.04f, 0.40f), 0.008f, 2), "BasePlate"), mats.Anodised, content, new Vector3(0f, 0.02f, z), Quaternion.identity, true);
-            Solid("TableTop", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.74f, 0.05f, 0.52f), 0.012f, 3), "TableTop"), mats.Aluminium, content, new Vector3(0f, 0.905f, z), Quaternion.identity, true);
-            Solid("Drape", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.80f, 0.012f, 0.58f), 0.003f, 2), "Drape"), mats.Drape, content, new Vector3(0f, 0.936f, z), Quaternion.identity, true);
-            Mesh skirtX = SaveMesh(MeshFactory.Box(new Vector3(0.006f, 0.22f, 0.58f)), "SkirtX");
-            Mesh skirtZ = SaveMesh(MeshFactory.Box(new Vector3(0.80f, 0.22f, 0.006f)), "SkirtZ");
-            Solid("SkirtLeft", skirtX, mats.Drape, content, new Vector3(-0.40f, 0.832f, z), Quaternion.identity, true);
-            Solid("SkirtRight", skirtX, mats.Drape, content, new Vector3(0.40f, 0.832f, z), Quaternion.identity, true);
-            Solid("SkirtBack", skirtZ, mats.Drape, content, new Vector3(0f, 0.832f, z + 0.29f), Quaternion.identity, true);
-            Solid("SkirtFront", skirtZ, mats.Drape, content, new Vector3(0f, 0.832f, z - 0.29f), Quaternion.identity, true);
+            float top = SiteView.SurfaceY + MeshFactory.PatientLegTableTop;
+            const float cushionH = 0.05f;
+            Solid("TableTop", SaveMesh(MeshFactory.RoundedBox(new Vector3(1.70f, cushionH, 0.60f), 0.012f, 3), "TableTop"), mats.Anodised, content, new Vector3(cx, top - cushionH * 0.5f, z), Quaternion.identity, true);
+
+            const float plateH = 0.04f;
+            float columnBottom = plateH;
+            float columnTop = top - cushionH;
+            float columnH = columnTop - columnBottom;
+            Solid("BasePlate", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.56f, plateH, 0.48f), 0.008f, 2), "BasePlate"), mats.Anodised, content, new Vector3(cx, plateH * 0.5f, z), Quaternion.identity, true);
+            Solid("Pedestal", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.18f, columnH, 0.26f), 0.02f, 3), "Pedestal"), mats.Anodised, content, new Vector3(cx, columnBottom + columnH * 0.5f, z), Quaternion.identity, true);
+            Solid("SideRail", SaveMesh(MeshFactory.RoundedBox(new Vector3(1.60f, 0.012f, 0.010f), 0.003f, 2), "SideRail"), mats.Aluminium, content, new Vector3(cx, 0.845f, z - 0.305f), Quaternion.identity, true);
+
+            Solid("TorsoDrape", SaveMesh(MeshFactory.TorsoDrape(top), "TorsoDrape"), mats.Drape, content, Vector3.zero, Quaternion.identity, true);
+            Solid("DrapedLeg", SaveMesh(MeshFactory.DrapedLeg(top), "DrapedLeg"), mats.Drape, content, Vector3.zero, Quaternion.identity, true);
+            Solid("ToeTent", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.10f, 0.13f, 0.11f), 0.045f, 6), "ToeTent"), mats.Drape, content, new Vector3(0.66f, top + 0.07f, 0.80f), Quaternion.identity, true);
         }
 
-        private static void BuildSite(Transform content, Materials mats, out SiteView site, out TissueDeformer deformer)
+        private static void BuildSite(Transform content, Materials mats, out SiteView site, out TissueDeformer[] deformers)
         {
             const float z = SiteView.SiteZ;
-            float wallY = 0.942f + 0.0175f;
-            Mesh longWall = SaveMesh(MeshFactory.RoundedBox(new Vector3(0.30f, 0.035f, 0.014f), 0.004f, 2), "TrayLong");
-            Mesh shortWall = SaveMesh(MeshFactory.RoundedBox(new Vector3(0.014f, 0.035f, 0.192f), 0.004f, 2), "TrayShort");
-            Solid("TrayBack", longWall, mats.Pla, content, new Vector3(0f, wallY, z + 0.103f), Quaternion.identity, true);
-            Solid("TrayFront", longWall, mats.Pla, content, new Vector3(0f, wallY, z - 0.103f), Quaternion.identity, true);
-            Solid("TrayLeft", shortWall, mats.Pla, content, new Vector3(-0.143f, wallY, z), Quaternion.identity, true);
-            Solid("TrayRight", shortWall, mats.Pla, content, new Vector3(0.143f, wallY, z), Quaternion.identity, true);
+            Vector3 legPos = new Vector3(0f, SiteView.SurfaceY, z);
 
-            GameObject tissue = Solid("Tissue", SaveMesh(MeshFactory.Tissue(0.272f, 0.192f, 72, 52, 0.002f), "Tissue"), mats.Tissue, content, new Vector3(0f, SiteView.SurfaceY, z), Quaternion.identity, true);
-            deformer = tissue.AddComponent<TissueDeformer>();
-            deformer.tipRadius = SiteView.TipRadius;
+            GameObject leg = Solid("Leg", SaveMesh(MeshFactory.PatientLeg(), "Leg"), mats.Leg, content, legPos, Quaternion.identity, true);
+            TissueDeformer legSkin = leg.AddComponent<TissueDeformer>();
+            legSkin.tipRadius = SiteView.TipRadius;
 
-            // Side-mounted linear stage: column right of the tray, boom across to the probe carriage.
-            // Boom and carriage cast no shadow so the site stays readable; the probe shaft does.
-            Solid("ColumnFoot", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.11f, 0.016f, 0.13f), 0.005f, 2), "ColumnFoot"), mats.Anodised, content, new Vector3(0.255f, 0.950f, z), Quaternion.identity, true);
-            Solid("Column", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.044f, 0.42f, 0.056f), 0.010f, 3), "Column"), mats.Aluminium, content, new Vector3(0.255f, 1.168f, z), Quaternion.identity, false);
-            Solid("ColumnCap", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.060f, 0.05f, 0.07f), 0.010f, 3), "ColumnCap"), mats.Anodised, content, new Vector3(0.255f, 1.36f, z), Quaternion.identity, false);
-            Solid("Boom", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.25f, 0.030f, 0.040f), 0.009f, 3), "Boom"), mats.Aluminium, content, new Vector3(0.13f, 1.36f, z), Quaternion.identity, false);
-            GameObject carriage = Solid("Carriage", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.046f, 0.075f, 0.050f), 0.010f, 3), "Carriage"), mats.Anodised, content, new Vector3(0f, 1.335f, z), Quaternion.identity, false);
+            Mesh towelMesh = MeshFactory.SurgicalTowelFrame();
+            Mesh hemMesh = MeshFactory.SurgicalTowelHem();
+            GameObject towels = Solid("Towels", SaveMesh(CombineTowels(towelMesh, hemMesh), "Towels"), mats.Towel, content, legPos, Quaternion.identity, true);
+            towels.GetComponent<MeshRenderer>().sharedMaterials = new[] { mats.Towel, mats.TowelHem };
+            TissueDeformer towelSkin = towels.AddComponent<TissueDeformer>();
+            towelSkin.tipRadius = SiteView.TipRadius;
+
+            Solid("Foot", SaveMesh(MeshFactory.StockinetteFoot(), "Foot"), mats.Stockinette, content, legPos, Quaternion.identity, true);
+            Solid("StockinetteCuff", SaveMesh(MeshFactory.StockinetteCuff(), "StockinetteCuff"), mats.Stockinette, content, legPos, Quaternion.identity, true);
+
+            BuildRobot(content, mats);
+
+            GameObject carriage = Solid("Carriage", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.046f, 0.075f, 0.050f), 0.010f, 3), "Carriage"), mats.Robot, content, new Vector3(0f, 1.335f, z), Quaternion.identity, false);
             GameObject strip = Solid("StatusStrip", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.030f, 0.005f, 0.004f), 0.0015f, 2), "StatusStrip"), mats.Status, carriage.transform, new Vector3(0f, 0.018f, -0.026f), Quaternion.identity, false);
             GameObject probe = Probe("Probe", 0.0045f, SiteView.TipRadius, mats.Stainless, content);
             // Commanded position: a short translucent tip marker, so it never reads as a second instrument.
@@ -215,7 +237,6 @@ namespace Guardian.XR.Editor
             GameObject ring = Solid("ContactRing", SaveMesh(MeshFactory.Annulus(0.012f, 0.016f, 32), "ContactRing"), mats.Contact, content, new Vector3(0f, SiteView.SurfaceY + 0.0015f, z), Quaternion.identity, false);
             ring.SetActive(false);
 
-            LineRenderer surface = SurfaceLine(content, mats.Dash);
             RectTransform tag = Tag(content, out TMP_Text tagText);
             GameObject overlay = OverlayPlate(content);
             RectTransform surfaceLabel = SurfaceCaption(content);
@@ -228,10 +249,71 @@ namespace Guardian.XR.Editor
             site.contactRing = ring.transform;
             site.contactRenderer = ring.GetComponent<Renderer>();
             site.statusRenderer = strip.GetComponent<Renderer>();
-            site.tissue = deformer;
+            deformers = new[] { legSkin, towelSkin };
+            site.tissues = deformers;
             site.siteTag = tagText;
             site.siteOverlay = overlay;
             site.billboards = new Transform[] { tag, surfaceLabel };
+        }
+
+        private static void BuildRobot(Transform content, Materials mats)
+        {
+            Vector3 cart = new Vector3(-0.24f, 0.05f, 1.08f);
+            Solid("Cart", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.30f, 0.10f, 0.34f), 0.012f, 3), "Cart"), mats.Anodised, content, cart, Quaternion.identity, true);
+            Mesh caster = SaveMesh(MeshFactory.Cylinder(0.016f, 0.012f, 12), "Caster");
+            float wheelY = 0.016f;
+            float xOff = 0.15f + 0.004f;
+            float zOff = 0.17f - 0.045f;
+            int n = 0;
+            for (int ix = 0; ix < 2; ix++)
+            for (int iz = 0; iz < 2; iz++)
+            {
+                n++;
+                float sx = ix == 0 ? -1f : 1f;
+                float sz = iz == 0 ? -1f : 1f;
+                Solid("Caster" + n, caster, mats.Anodised, content, new Vector3(cart.x + sx * xOff, wheelY, cart.z + sz * zOff), Quaternion.Euler(0f, 0f, 90f), true);
+            }
+
+            Solid("Column", SaveMesh(MeshFactory.RoundedBox(new Vector3(0.14f, 1.20f, 0.16f), 0.016f, 4), "Column"), mats.Robot, content, new Vector3(-0.24f, 0.70f, 1.08f), Quaternion.identity, false);
+            Solid("ColumnStripe", SaveMesh(MeshFactory.Box(new Vector3(0.012f, 1.06f, 0.006f)), "ColumnStripe"), mats.RobotStripe, content, new Vector3(-0.24f, 0.70f, 0.998f), Quaternion.identity, false);
+            // Closes the gap between the column top (y = 1.30) and the shoulder (bottom y = 1.325).
+            Solid("ColumnNeck", SaveMesh(MeshFactory.Cylinder(0.055f, 0.034f, 20), "ColumnNeck"), mats.Robot, content, new Vector3(-0.24f, 1.312f, 1.08f), Quaternion.identity, false);
+            Solid("Shoulder", SaveMesh(MeshFactory.Cylinder(0.07f, 0.09f, 24), "Shoulder"), mats.Robot, content, new Vector3(-0.24f, 1.37f, 1.08f), Quaternion.identity, false);
+            Solid("ShoulderRing", SaveMesh(MeshFactory.Cylinder(0.076f, 0.012f, 24), "ShoulderRing"), mats.Anodised, content, new Vector3(-0.24f, 1.37f, 1.08f), Quaternion.identity, false);
+
+            Vector3 shoulder = new Vector3(-0.24f, 1.37f, 1.08f);
+            Vector3 elbow = new Vector3(-0.20f, 1.37f, 0.80f);
+            Vector3 wrist = new Vector3(0f, 1.37f, 0.60f);
+            ArmLink("UpperArm", shoulder, elbow, 0.10f, 0.07f, mats.Robot, content);
+            Solid("Elbow", SaveMesh(MeshFactory.Cylinder(0.06f, 0.08f, 20), "Elbow"), mats.Robot, content, elbow, Quaternion.identity, false);
+            ArmLink("Forearm", elbow, wrist, 0.08f, 0.06f, mats.Robot, content);
+            Solid("Wrist", SaveMesh(MeshFactory.Cylinder(0.045f, 0.07f, 20), "Wrist"), mats.Anodised, content, wrist, Quaternion.identity, false);
+        }
+
+        private static void ArmLink(string name, Vector3 from, Vector3 to, float width, float height, Material material, Transform parent)
+        {
+            Vector3 dir = to - from;
+            float length = dir.magnitude;
+            float radius = Mathf.Min(0.012f, Mathf.Min(width, height) * 0.35f);
+            Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            Solid(name, SaveMesh(MeshFactory.RoundedBox(new Vector3(width, height, length), radius, 3), name), material, parent, (from + to) * 0.5f, rot, false);
+        }
+
+        private static Mesh CombineTowels(Mesh towel, Mesh hem)
+        {
+            if (hem == null || hem.vertexCount == 0) return towel;
+            var combined = new Mesh { name = "Towels" };
+            if (towel.vertexCount + hem.vertexCount > 65000)
+                combined.indexFormat = IndexFormat.UInt32;
+            combined.CombineMeshes(new[]
+            {
+                new CombineInstance { mesh = towel, transform = Matrix4x4.identity },
+                new CombineInstance { mesh = hem, transform = Matrix4x4.identity }
+            }, false, false);
+            Object.DestroyImmediate(towel);
+            Object.DestroyImmediate(hem);
+            combined.RecalculateBounds();
+            return combined;
         }
 
         private static GameObject Probe(string name, float shaftRadius, float tipRadius, Material material, Transform parent, float shaftLength = 0.40f)
@@ -242,25 +324,6 @@ namespace Guardian.XR.Editor
             Solid("Shaft", SaveMesh(MeshFactory.Cylinder(shaftRadius, shaftLength, 20), name + "Shaft"), material, root.transform, new Vector3(0f, tipRadius + shaftLength * 0.5f, 0f), Quaternion.identity, true);
             Solid("Tip", SaveMesh(MeshFactory.Sphere(tipRadius, 12, 16), name + "Tip"), material, root.transform, new Vector3(0f, tipRadius, 0f), Quaternion.identity, true);
             return root;
-        }
-
-        private static LineRenderer SurfaceLine(Transform content, Material material)
-        {
-            var go = new GameObject("TissueSurfaceLine");
-            go.transform.SetParent(content, false);
-            LineRenderer line = go.AddComponent<LineRenderer>();
-            line.useWorldSpace = false;
-            line.positionCount = 2;
-            line.SetPosition(0, new Vector3(0.145f, SiteView.SurfaceY + 0.0015f, SiteView.SiteZ - 0.09f));
-            line.SetPosition(1, new Vector3(0.145f, SiteView.SurfaceY + 0.0015f, SiteView.SiteZ + 0.09f));
-            line.startWidth = 0.0012f;
-            line.endWidth = 0.0012f;
-            line.sharedMaterial = material;
-            line.textureMode = LineTextureMode.Tile;
-            line.textureScale = new Vector2(8f, 1f);
-            line.shadowCastingMode = ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            return line;
         }
 
         private static RectTransform Tag(Transform content, out TMP_Text text)
@@ -284,9 +347,9 @@ namespace Guardian.XR.Editor
 
         private static RectTransform SurfaceCaption(Transform content)
         {
-            Vector3 pos = new Vector3(0.0f, SiteView.SurfaceY + 0.004f, SiteView.SiteZ - 0.128f);
-            RectTransform canvas = UiFactory.WorldCanvas(content, "SurfaceCaption", 200f, 20f, pos, YawAway(pos));
-            UiFactory.Text(canvas, "Label", "3D-PRINTED TISSUE PHANTOM", UiFactory.InterSemiBold, 9f, ConsoleTheme.TextSecondary, TextAlignmentOptions.Center, 0f, 0f, 200f, 18f, 4f, false, Mid);
+            Vector3 pos = new Vector3(0f, 0.866f, 0.62f - 0.28f);
+            RectTransform canvas = UiFactory.WorldCanvas(content, "SurfaceCaption", 420f, 22f, pos, YawAway(pos));
+            UiFactory.Text(canvas, "Label", "ANTERIOR THIGH · PRINTED LEG PHANTOM", UiFactory.InterSemiBold, 9f, ConsoleTheme.TextSecondary, TextAlignmentOptions.Center, 0f, 0f, 410f, 18f, 1.5f, false, Mid);
             return canvas;
         }
 
