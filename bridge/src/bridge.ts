@@ -15,7 +15,7 @@ import {
 import { LAB_CONFIG, LabCore } from "./lab.ts";
 import { MockPi } from "./mock-pi.ts";
 import { OperatorGate } from "./operator.ts";
-import { FLAG_ANGLE_FROM_LAB, FLAG_SUPERVISOR_DOWN, V1_UDP_PORT, decodeGuq1, encodeGur1 } from "./v1codec.ts";
+import { FLAG_ANGLE_FROM_LAB, FLAG_PICO_MOTOR, FLAG_PICO_PASSIVE, FLAG_SUPERVISOR_DOWN, V1_UDP_PORT, decodeGuq1, encodeGur1 } from "./v1codec.ts";
 
 export type BridgeMode = "v1" | "mock";
 
@@ -28,6 +28,8 @@ export interface BridgeOptions {
   udpHost: string;
   udpPort: number;
   telemetryHz: number;
+  motorPi?: string;
+  motorQuest?: string;
   log?: (line: string) => void;
   now?: () => number;
 }
@@ -50,6 +52,7 @@ export class Bridge {
   private wss: WebSocketServer | null = null;
   private udp: dgram.Socket | null = null;
   private mock: MockPi | null = null;
+  private readonly peer = new WeakMap<WebSocket, string>();
   private timers: NodeJS.Timeout[] = [];
   private lastSource: Source | null = null;
   rejectedDatagrams = 0;
@@ -99,7 +102,9 @@ export class Bridge {
       sock.once("error", reject);
       sock.on("message", (msg, rinfo) => {
         const req = decodeGuq1(msg);
-        if (!req) {
+        if (!req || (req.flags & FLAG_PICO_MOTOR
+          ? rinfo.address !== this.opts.motorPi || !this.opts.motorQuest
+          : !!this.opts.motorPi)) {
           this.rejectedDatagrams += 1;
           return;
         }
@@ -140,6 +145,7 @@ export class Bridge {
         resolve();
       });
       wss.on("connection", (ws, req) => {
+        this.peer.set(ws, req.socket.remoteAddress ?? "");
         this.log(`[bridge] client connected from ${req.socket.remoteAddress}`);
         ws.on("message", (data, isBinary) => {
           if (isBinary) return this.send(ws, { version: 2, type: "error", seq: null, reason: "binary frames not accepted" });
@@ -172,6 +178,9 @@ export class Bridge {
       return this.send(ws, { version: 2, type: "error", seq: parsed.seq, reason: parsed.reason });
     }
     const msg = parsed.msg;
+    if (this.opts.motorPi && this.peer.get(ws) !== this.opts.motorQuest) {
+      return this.send(ws, { version: 2, type: "error", seq: msg.seq, reason: "motor control reserved for the bench headset" });
+    }
     const nowMs = this.now();
     const admit = this.gate.admit(ws, msg.session, msg.seq, nowMs);
     if (!admit.ok) return this.send(ws, { version: 2, type: "error", seq: msg.seq, reason: admit.reason });
@@ -180,6 +189,24 @@ export class Bridge {
   }
 
   private apply(ws: WebSocket, msg: ClientMsg, nowMs: number): void {
+    const flags = this.lab.latest?.req.flags ?? 0;
+    if ((flags & FLAG_PICO_MOTOR) && msg.type === "arm" && this.lab.operatorTarget?.enabled) {
+      return this.send(ws, {
+        version: 2, type: "ack", for: "arm", seq: msg.seq, ok: false,
+        reason: "Release the grip before arming",
+      });
+    }
+    if (flags & FLAG_PICO_PASSIVE) {
+      if (msg.type === "target") return;
+      return this.send(ws, {
+        version: 2,
+        type: "ack",
+        for: msg.type,
+        seq: msg.seq,
+        ok: msg.type === "disarm",
+        reason: "Pico bench mode: paddle telemetry only, motor disabled",
+      });
+    }
     switch (msg.type) {
       case "target":
         if (msg.enabled) this.lab.setTarget(msg.target, true, nowMs);
@@ -221,7 +248,9 @@ export class Bridge {
 
   source(nowMs = this.now()): Source {
     if (this.opts.mode === "mock") return "OFFLINE_MOCK";
-    return this.lab.linkLive(nowMs) ? "V1_COMPAT" : "DISCONNECTED";
+    const latest = this.lab.latest;
+    if (!latest || !this.lab.linkLive(nowMs)) return "DISCONNECTED";
+    return latest.req.flags & (FLAG_PICO_PASSIVE | FLAG_PICO_MOTOR) ? "QNX_LIVE_PHYSICAL" : "V1_COMPAT";
   }
 
   telemetry(nowMs = this.now()): Telemetry {
@@ -230,17 +259,23 @@ export class Bridge {
     const live = source !== "DISCONNECTED" && latest !== null;
     const r = live ? latest!.req : null;
     const t = this.lab.operatorTarget;
+    const physical = source === "QNX_LIVE_PHYSICAL";
+    const passive = !!(r && r.flags & FLAG_PICO_PASSIVE);
+    // Probe depth increases downward, opposite to the rig's measured travel.
+    const position = r
+      ? finiteOrNull(physical ? 1 - r.paddleAngle : r.paddleAngle / LAB_CONFIG.angleSpanRad)
+      : null;
     return {
       version: 2,
       type: "telemetry",
       source,
       session: r ? `${source === "OFFLINE_MOCK" ? "mock" : "qnx"}-${r.sessionId}` : null,
       seq: r ? r.sequence : null,
-      position_norm: r ? finiteOrNull(r.paddleAngle / LAB_CONFIG.angleSpanRad) : null,
-      position_source: r ? (r.flags & FLAG_ANGLE_FROM_LAB ? "LAB_ECHO" : "MEASURED") : null,
-      target_norm: t && t.enabled ? t.positionNorm : null,
+      position_norm: position,
+      position_source: r && position !== null ? (r.flags & FLAG_ANGLE_FROM_LAB ? "LAB_ECHO" : "MEASURED") : null,
+      target_norm: !passive && t && t.enabled ? t.positionNorm : null,
       contact_force_n: null,
-      lab_model_force: live ? finiteOrNull(this.lab.labForce) : null,
+      lab_model_force: live && !physical ? finiteOrNull(this.lab.labForce) : null,
       requested_duty: r ? finiteOrNull(r.requestedDuty) : null,
       applied_duty: r ? finiteOrNull(r.appliedDuty) : null,
       authority: r ? finiteOrNull(r.authority) : null,
@@ -249,7 +284,7 @@ export class Bridge {
       fault: r ? r.fault : null,
       supervisor_down: r ? (r.flags & FLAG_SUPERVISOR_DOWN) !== 0 : null,
       link_age_ms: latest ? Math.max(0, nowMs - latest.atMs) : null,
-      fault_preset: this.lab.preset,
+      fault_preset: passive ? null : this.lab.preset,
       operator_session: this.gate.session,
     };
   }

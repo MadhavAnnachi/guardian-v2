@@ -43,6 +43,12 @@ namespace Guardian.Core
             output = Clamp01(initialTarget);
         }
 
+        /// <summary>Map controller pitch to the shaper input scale: 60 degrees spans 0.30 m.</summary>
+        public static double PitchDisplacement(double downwardComponent)
+        {
+            return Math.Asin(Math.Max(-1.0, Math.Min(1.0, downwardComponent))) * 0.9 / Math.PI;
+        }
+
         public double Current { get { return output; } }
 
         /// <summary>
@@ -56,7 +62,7 @@ namespace Guardian.Core
         }
         public bool LatchedInvalid { get { return latchedInvalid; } }
 
-        public ShapedTarget UpdateRelative(bool held, bool tracked, double displacementMeters, double dtSeconds)
+        public ShapedTarget UpdateRelative(bool held, bool tracked, double displacementMeters, double dtSeconds, double? gripCenter = null, double? deadZoneMeters = null)
         {
             var r = new ShapedTarget { Target = output };
             bool valid = tracked && !double.IsNaN(displacementMeters) && !double.IsInfinity(displacementMeters);
@@ -78,10 +84,13 @@ namespace Guardian.Core
             {
                 wasHeld = true;
                 neutral = displacementMeters;
+                // In rig mode the bridge anchors each new grip to measured travel.
+                // Recenter the command so both directions remain available after a long move.
+                if (gripCenter.HasValue) output = Clamp01(gripCenter.Value);
                 baseTarget = output;
             }
             double raw = displacementMeters - neutral;
-            double mag = Math.Abs(raw) - cfg.DeadZoneMeters;
+            double mag = Math.Abs(raw) - (deadZoneMeters ?? cfg.DeadZoneMeters);
             double eff = mag <= 0 ? 0 : Math.Sign(raw) * mag;
             double desired = Clamp01(baseTarget + eff / cfg.TravelMeters);
             output = Slew(output, desired, cfg.SlewPerSecond * Math.Max(0, Math.Min(0.1, dtSeconds)));

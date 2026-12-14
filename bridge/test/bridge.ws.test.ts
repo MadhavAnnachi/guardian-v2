@@ -6,7 +6,7 @@ import { WebSocket } from "ws";
 import { Bridge } from "../src/bridge.ts";
 import type { Telemetry } from "../src/envelope.ts";
 import { MockPi } from "../src/mock-pi.ts";
-import { decodeGur1, encodeGuq1 } from "../src/v1codec.ts";
+import { decodeGur1, encodeGuq1, FLAG_PICO_PASSIVE } from "../src/v1codec.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -152,4 +152,34 @@ test("garbage datagrams on the v1 port are counted and ignored", async () => {
   await sleep(50);
   s.close();
   assert.equal(bridge.rejectedDatagrams, before + 1);
+});
+
+test("passive Pico reports map upward travel to shallower probe depth and reject arm", async () => {
+  const sock = dgram.createSocket("udp4");
+  const c = new Client(bridge.wsPort, "pico-bench");
+  const report = (position: number, sequence: number) => {
+    const req = pi.pi.tick(process.hrtime.bigint());
+    sock.send(encodeGuq1({
+      ...req, sessionId: 0x4243, sequence, flags: FLAG_PICO_PASSIVE, paddleAngle: position,
+    }), bridge.udpPort, "127.0.0.1");
+  };
+  try {
+    await c.open();
+    report(0.75, 1);
+    const measured = await c.waitFor((m) => m.source === "QNX_LIVE_PHYSICAL");
+    assert.equal(measured.position_norm, 0.25);
+    assert.equal(measured.position_source, "MEASURED");
+    assert.equal(measured.lab_model_force, null);
+    assert.equal(measured.target_norm, null);
+    c.send({ type: "arm" });
+    const arm = await c.waitFor((m) => m.type === "ack" && m.for === "arm");
+    assert.equal(arm.ok, false);
+    report(NaN, 2);
+    const missing = await c.waitFor((m) => m.source === "QNX_LIVE_PHYSICAL" && m.seq === 2);
+    assert.equal(missing.position_norm, null);
+    assert.equal(missing.position_source, null);
+  } finally {
+    c.ws.close();
+    sock.close();
+  }
 });

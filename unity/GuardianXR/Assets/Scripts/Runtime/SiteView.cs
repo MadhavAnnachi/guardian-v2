@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using TMPro;
 using Guardian.Core;
@@ -5,7 +6,7 @@ using Guardian.Core;
 namespace Guardian.XR
 {
     /// <summary>
-    /// Surgical site. Probe and ghost follow bridge norms directly (no smoothing). Null hides that body.
+    /// Surgical site. The physical probe interpolates measured position between telemetry frames. Null hides that body.
     /// Disconnected or stale telemetry hides the probe, ghost and contact ring and flattens the tissue.
     /// Transforms are in ContentRoot space: this object and the probes sit under ContentRoot.
     /// </summary>
@@ -26,10 +27,14 @@ namespace Guardian.XR
         public Transform[] billboards;
 
         private MaterialPropertyBlock block;
+        private double? shownPosition;
+        private string shownSession;
+        private Vector3 contactRingScale;
 
         private void Awake()
         {
             block = new MaterialPropertyBlock();
+            if (contactRing != null) contactRingScale = contactRing.localScale;
         }
 
         public void Apply(ConsoleState state, Telemetry telemetry)
@@ -37,24 +42,32 @@ namespace Guardian.XR
             if (block == null) block = new MaterialPropertyBlock();
             bool show = state != null && state.ShowProbe && telemetry != null;
             double? position = show ? Finite(telemetry.PositionNorm) : null;
+            string physicalSession = show && telemetry.Source == "QNX_LIVE_PHYSICAL" ? telemetry.Session : null;
+            if (physicalSession != null && physicalSession == shownSession &&
+                position.HasValue && shownPosition.HasValue)
+            {
+                double alpha = 1.0 - Math.Exp(-Time.unscaledDeltaTime / 0.045);
+                position = shownPosition.Value + alpha * (position.Value - shownPosition.Value);
+            }
+            shownPosition = position;
+            shownSession = physicalSession;
             double? target = show ? Finite(telemetry.TargetNorm) : null;
             PlaceTip(probe, position);
             PlaceTip(ghost, target);
-            bool? contact = position.HasValue ? ProcedureGeometry.InContact(position) : null;
-            bool showRing = contact == true;
+            double? indentation = ProcedureGeometry.IndentationMm(position);
+            float ringAmount = Mathf.SmoothStep(0f, 1f, (float)(indentation ?? 0) / 2f);
+            bool showRing = ringAmount > 0f;
             if (contactRing != null && contactRing.gameObject.activeSelf != showRing)
                 contactRing.gameObject.SetActive(showRing);
             if (showRing && contactRing != null)
+            {
                 contactRing.localPosition = new Vector3(0f, SurfaceY + 0.0015f, SiteZ);
+                contactRing.localScale = contactRingScale * ringAmount;
+            }
             TintContact(telemetry != null ? telemetry.ArmState : null);
             TintStatus(telemetry != null ? telemetry.ArmState : null);
 
-            float? depth = null;
-            if (position.HasValue)
-            {
-                double? mm = ProcedureGeometry.IndentationMm(position);
-                if (mm.HasValue) depth = (float)(mm.Value / 1000.0);
-            }
+            float? depth = indentation.HasValue ? (float?)(indentation.Value / 1000.0) : null;
             TissueDeformer[] skin = tissues;
             if (skin != null)
             {

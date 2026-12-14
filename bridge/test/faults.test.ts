@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { LabCore } from "../src/lab.ts";
 import { MockPi, authorityFromAge } from "../src/mock-pi.ts";
-import type { Guq1 } from "../src/v1codec.ts";
+import { FLAG_PICO_MOTOR, type Guq1 } from "../src/v1codec.ts";
 
 /** Lab + OFFLINE_MOCK Pi on a simulated 250 Hz clock. */
 class Rig {
@@ -175,4 +175,139 @@ test("lab angle slew is bounded (1.5 rad/s)", () => {
   r.target(1.0);
   r.run(100);
   assert.ok(r.lab.labAngle <= 0.151, `angle ${r.lab.labAngle}`);
+});
+
+test("motor mode anchors the grip and disarms when movement packets stop", () => {
+  const lab = new LabCore();
+  const pi = new MockPi(0x1001);
+  const step = (time: number, position = 0.5) => lab.handleRequest({
+    ...pi.tick(BigInt(time) * 1_000_000n), flags: FLAG_PICO_MOTOR, paddleAngle: position,
+  }, time)!;
+
+  assert.equal(step(1).contactForce, 0);
+  lab.setTarget(0.1, true, 2);
+  assert.equal(step(3).contactForce, 0);
+  assert.equal(step(4, 0.47).contactForce, 0, "sensor drift alone must not start drive");
+  lab.setTarget(0.16, true, 12);
+  assert.equal(step(13).contactForce, 0, "a quick twitch is slew limited");
+  lab.setTarget(0.16, true, 80);
+  assert.ok(Math.abs(lab.operatorTarget!.positionNorm - 0.53) < 1e-9, "half-gain target");
+  const approach = step(81).contactForce;
+  assert.ok(approach < 0 && approach > -2.4, "taper duty on approach");
+  assert.ok(step(82, 0.485).contactForce < 0, "continue below the start threshold");
+  assert.equal(step(83, 0.475).contactForce, 0, "stop inside the tighter threshold");
+  assert.equal(step(84, 0.485).contactForce, 0, "noise must not restart the drive");
+  assert.equal(step(85, 0.25).contactForce, 0, "overshoot must not reverse drive");
+  lab.setTarget(0.148, true, 92);
+  assert.equal(step(93, 0.25).contactForce, 0, "small hand jitter must not reverse drive");
+  lab.setTarget(0.10, true, 160);
+  assert.ok(step(161, 0.25).contactForce > 0, "deliberate hand reversal works within the same grip");
+  lab.clearTarget();
+  assert.equal(step(162).contactForce, 0);
+  lab.setTarget(0.9, true, 163);
+  for (let time = 263; time <= 1463; time += 100) {
+    lab.setTarget(0, true, time);
+    assert.ok(step(time + 1).contactForce > 0);
+  }
+  assert.equal(lab.operatorTarget?.positionNorm, 0.24);
+  assert.equal(step(1584).contactForce, 0);
+  assert.equal(lab.disarmToken, 1);
+});
+
+test("physical drive uses the same gentle approach profile across the stroke", () => {
+  const driveAt = (depth: number) => {
+    const lab = new LabCore();
+    const pi = new MockPi(0x1001);
+    const step = (time: number) => lab.handleRequest({
+      ...pi.tick(BigInt(time) * 1_000_000n), flags: FLAG_PICO_MOTOR, paddleAngle: 1 - depth, appliedDuty: -0.225,
+    }, time)!;
+    step(1);
+    lab.setTarget(0.2, true, 2);
+    for (let time = 102; time <= 1002; time += 100) {
+      step(time - 1);
+      lab.setTarget(0.4, true, time);
+    }
+    return Math.abs(step(1003).contactForce);
+  };
+  const force = driveAt(0.35);
+  assert.ok(force > 1.632 && force < 2.04);
+  for (const depth of [0.25, 0.349, 0.351, 0.5, 0.58]) {
+    assert.ok(Math.abs(force - driveAt(depth)) < 1e-6);
+  }
+});
+
+test("contact approach eases off earlier when the measured probe is moving toward the target", () => {
+  const driveAt = (moving: boolean) => {
+    const lab = new LabCore();
+    const pi = new MockPi(0x1001);
+    const step = (time: number, depth: number) => lab.handleRequest({
+      ...pi.tick(BigInt(time) * 1_000_000n), flags: FLAG_PICO_MOTOR, paddleAngle: 1 - depth, appliedDuty: -0.225,
+    }, time)!;
+    step(1, 0.30);
+    lab.setTarget(0.2, true, 2);
+    for (let time = 102; time <= 602; time += 50) {
+      step(time - 1, 0.30);
+      lab.setTarget(0.36, true, time);
+    }
+    assert.ok(lab.operatorTarget!.positionNorm > 0.375);
+    return Math.abs(step(moving ? 611 : 701, 0.34).contactForce);
+  };
+  assert.ok(driveAt(false) >= 0.245 * 8 - 1e-9, "stationary probe gets breakaway duty");
+  assert.equal(driveAt(true), 0, "coasting probe gets room to settle");
+});
+
+test("motor startup waits for Pico output and ramps without delaying a stop", () => {
+  const lab = new LabCore();
+  const pi = new MockPi(0x1001);
+  const step = (time: number, appliedDuty = 0) => lab.handleRequest({
+    ...pi.tick(BigInt(time) * 1_000_000n), flags: FLAG_PICO_MOTOR, paddleAngle: 0.5, appliedDuty,
+  }, time)!.contactForce / 8;
+  step(1);
+  lab.setTarget(0.5, true, 2);
+  lab.setTarget(0.8, true, 102);
+  assert.equal(step(103), -0.225);
+  lab.setTarget(0.8, true, 200);
+  assert.equal(step(201), -0.225, "Pico has not started generating PWM");
+  assert.equal(step(211, -0.225), -0.225);
+  lab.setTarget(0.8, true, 245);
+  const halfway = step(248, -0.225);
+  assert.ok(halfway < -0.225 && halfway > -0.245);
+  lab.clearTarget();
+  assert.equal(step(249, halfway), 0);
+});
+
+test("powered QNX fault presets delay original echoes, suppress drive, and retain explicit disarm", () => {
+  for (const [preset, delay] of [["delay_100ms", 100], ["delay_200ms", 200], ["delay_300ms", 300]] as const) {
+    const lab = new LabCore();
+    const pi = new MockPi(0x1001);
+    const step = (time: number) => lab.handleRequest({
+      ...pi.tick(BigInt(time) * 1_000_000n), flags: FLAG_PICO_MOTOR, paddleAngle: 0.5,
+    }, time);
+    step(1);
+    lab.setTarget(0.2, true, 2);
+    lab.setTarget(0.8, true, 102);
+    assert.ok(step(103)!.contactForce < 0);
+    lab.setPreset(preset);
+    assert.equal(lab.operatorTarget, null);
+    assert.equal(step(110), null);
+    assert.equal(step(110 + delay - 1), null);
+    const delayed = step(110 + delay)!;
+    assert.equal(delayed.echoGeneratedAtNs, 110_000_000n);
+    assert.equal(delayed.contactForce, 0);
+    assert.equal(lab.requestRearm(110 + delay).ok, false);
+
+    lab.setPreset("dropout");
+    assert.equal(step(600), null);
+    lab.requestDisarm();
+    const stop = step(601)!;
+    assert.equal(stop.disarmToken, 1);
+    assert.equal(stop.contactForce, 0);
+    assert.equal(step(602), null);
+    lab.setPreset("healthy");
+    const reset = step(603)!;
+    assert.equal(reset.echoGeneratedAtNs, 603_000_000n);
+    assert.equal(reset.disarmToken, 2);
+    assert.equal(reset.contactForce, 0);
+    assert.equal(reset.rearmToken, 0);
+  }
 });

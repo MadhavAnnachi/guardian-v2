@@ -17,8 +17,8 @@ disarms. Unity is only the operator console; QNX keeps actuator authority.
   80 ms fade and 250 ms disarm lines), operator authority, link age, network
   scenario, supervisor, fault, session.
 - **Probe:** depth gauge (commanded marker, actual bar, tissue surface),
-  indentation, commanded depth, tissue load from the lab model, force sensor
-  (`Not fitted` in v1), motor duty.
+  indentation, commanded depth, estimated tissue load from the lab model,
+  probe position as a percentage of travel, motor duty.
 - **Control dock:** Arm, Disarm, network scenario (Nominal, +100, +200,
   +300 ms, Dropout), Recenter.
 
@@ -40,7 +40,7 @@ The v1 motor axis is the probe's depth axis
 The 60 mm span is a design target, not a calibration: build the rig so the
 full motor travel moves the tip 60 mm (or change `TravelSpanMm` to match
 what is built).
-`Tissue load (lab model)` is the v1 lab plant's spring-damper wall, not a
+`Estimated tissue load` is the v1 lab plant's spring-damper wall, not a
 measurement. A real force sensor would populate `contact_force_n`.
 
 ## Physical twin (build spec)

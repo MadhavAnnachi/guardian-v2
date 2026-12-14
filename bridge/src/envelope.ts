@@ -125,7 +125,7 @@ export interface Telemetry {
   supervisor_down: boolean | null;
   /** Time since the bridge last received a report from the backend. */
   link_age_ms: number | null;
-  fault_preset: FaultPreset;
+  fault_preset: FaultPreset | null;
   operator_session: string | null;
 }
 

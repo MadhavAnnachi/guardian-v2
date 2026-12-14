@@ -131,7 +131,7 @@ GameObject:
   - component: {fileID: 4760181}
   - component: {fileID: 4760180}
   m_Layer: 0
-  m_Name: Force sensorValue
+  m_Name: Probe positionValue
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6434,7 +6434,7 @@ MonoBehaviour:
   indentationText: {fileID: 180748563}
   commandedText: {fileID: 2098877671}
   tissueLoadText: {fileID: 1186863260}
-  forceSensorText: {fileID: 4760180}
+  probePositionText: {fileID: 4760180}
   dutyText: {fileID: 1512031282}
   toastText: {fileID: 1401289974}
   segments:
@@ -9385,7 +9385,7 @@ GameObject:
   - component: {fileID: 939797160}
   - component: {fileID: 939797159}
   m_Layer: 0
-  m_Name: Tissue load (lab model)Label
+  m_Name: Estimated tissue loadLabel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9431,7 +9431,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Tissue load (lab model)
+  m_text: Estimated tissue load
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: d42748c5ad6083743b7414927314a0c2, type: 2}
   m_sharedMaterial: {fileID: -2676148041237268390, guid: d42748c5ad6083743b7414927314a0c2, type: 2}
@@ -11871,7 +11871,7 @@ GameObject:
   - component: {fileID: 1186863261}
   - component: {fileID: 1186863260}
   m_Layer: 0
-  m_Name: Tissue load (lab model)Value
+  m_Name: Estimated tissue loadValue
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -17498,7 +17498,7 @@ GameObject:
   - component: {fileID: 1646558893}
   - component: {fileID: 1646558892}
   m_Layer: 0
-  m_Name: Force sensorLabel
+  m_Name: Probe positionLabel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -17544,7 +17544,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Force sensor
+  m_text: Probe position
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: d42748c5ad6083743b7414927314a0c2, type: 2}
   m_sharedMaterial: {fileID: -2676148041237268390, guid: d42748c5ad6083743b7414927314a0c2, type: 2}

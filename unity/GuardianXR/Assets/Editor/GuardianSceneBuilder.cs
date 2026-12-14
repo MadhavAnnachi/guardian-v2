@@ -464,7 +464,7 @@ namespace Guardian.XR.Editor
             hud.indentationText = Readout(canvas, "Indentation", x, 150f);
             hud.commandedText = Readout(canvas, "Commanded", x, 84f);
             hud.tissueLoadText = Readout(canvas, ConsoleModel.TissueLoadLabel, x, 18f);
-            hud.forceSensorText = Readout(canvas, ConsoleModel.ForceSensorLabel, x, -48f);
+            hud.probePositionText = Readout(canvas, ConsoleModel.ProbePositionLabel, x, -48f);
             hud.dutyText = Readout(canvas, "Motor duty", x, -114f);
         }
 
@@ -491,10 +491,8 @@ namespace Guardian.XR.Editor
             }
             hud.segments = segments;
 
-            PanelButton recenter = UiFactory.Button(canvas, "Recenter", "recenter", PanelButton.Kind.Utility, "", UiFactory.InterMedium, 12f, 354f, 1f, 60f, 44f);
-            recenter.icon = UiFactory.Image(recenter.GetComponent<RectTransform>(), "Icon", TextureFactory.Recenter, ConsoleTheme.Accent, 0f, 0f, 22f, 22f, false);
-            recenter.ApplyImmediate();
-            buttons.Add(recenter);
+            PanelButton move = UiFactory.Button(canvas, "Move", "move", PanelButton.Kind.Utility, "MOVE", UiFactory.InterSemiBold, 12f, 354f, 1f, 60f, 44f);
+            buttons.Add(move);
 
             hud.toastText = UiFactory.Text(canvas, "Toast", "", UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -366f, -48f, 720f, 20f, 0f, false, Left);
             hud.toastText.color = ConsoleTheme.Hex("#8A9AA8", 0f);

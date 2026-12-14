@@ -26,6 +26,12 @@ extern "C" {
 #define GUARDIAN_UDP_FLAG_ANGLE_FROM_LAB 0x1u /* no encoder yet: lab owns the angle */
 #define GUARDIAN_UDP_FLAG_SUPERVISOR_DOWN 0x2u /* last MsgSend to supervisor failed */
 
+#define GUARDIAN_UDP_FLAG_PICO_PASSIVE 0x4u /* passive normalized angle; NaN if unavailable */
+
+#define GUARDIAN_MOTOR_TRAJECTORY_MARKER (-1.0f) /* GUR1 wall_position */
+#define GUARDIAN_UDP_FLAG_PICO_MOTOR 0x8u
+#define GUARDIAN_UDP_FLAG_PICO_INHIBITED 0x10u
+
 #pragma pack(push, 1)
 typedef struct guardian_udp_request {
   uint32_t magic;

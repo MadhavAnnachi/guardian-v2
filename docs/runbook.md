@@ -52,6 +52,10 @@ Same as v1: `qnx/scripts/run_pi.sh --cable` (laptop `10.47.0.1`) or
 `--host <laptop-ip>`. This starts `guardian_supervisor` and
 `guardian_rt --lab <laptop-ip>:47470`. Nothing changes on the Pi for v2.
 
+For measured paddle travel on the Quest, use the
+[passive Pico bench mode](../hardware/BRINGUP.md#quest-live-paddle-telemetry).
+The commands above run the simulated lab path.
+
 ### Check against the v1 C code without the Pi (Linux/WSL)
 
 ```bash
@@ -91,7 +95,7 @@ and press Play.
 
 The scene is a remote tissue-palpation console (see `docs/demo-scenario.md`):
 a gantry-mounted probe over a 3D-printed tissue phantom, a link-health panel,
-a probe panel and a control dock (Arm, Disarm, network scenario, recenter).
+a probe panel and a control dock (Arm, Disarm, network scenario, Move).
 Panel buttons are clicked with the mouse on desktop or the controller trigger
 on the Quest. Desktop keys: hold **Space** to command, **Down/Up** or the
 mouse wheel move the probe deeper/shallower, **H** latches the hold,
@@ -138,6 +142,8 @@ The app appears under **Library ▸ Unknown Sources**.
 In the headset, **hold the right grip** to command: moving the hand along the
 bench axis moves the target, and letting go stops motion requests. Aim the
 right controller at a panel button and pull the **trigger** to press it.
+Hold the **trigger** on **Move**, then drag the console into place and release.
+Starting a drag disarms the demo.
 **B** disarms. Losing tracking, pausing or quitting the app sends a disarm.
 Nothing arms on its own: press **Arm** with the probe out of the wall
 (neutral duty).

@@ -11,6 +11,10 @@ export const GUQ1_BYTES = 52;
 export const GUR1_BYTES = 40;
 export const FLAG_ANGLE_FROM_LAB = 0x1;
 export const FLAG_SUPERVISOR_DOWN = 0x2;
+export const FLAG_PICO_PASSIVE = 0x4;
+export const FLAG_PICO_MOTOR = 0x8;
+export const MOTOR_TRAJECTORY_MARKER = -1;
+export const FLAG_PICO_INHIBITED = 0x10;
 
 export type ArmState = "ARMED" | "FADING" | "DISARMED";
 export type FaultCode =

@@ -5,7 +5,7 @@ using TMPro;
 namespace Guardian.XR
 {
     /// <summary>
-    /// World button. <c>action</c> is arm, disarm, preset:&lt;name&gt; or recenter.
+    /// World button. <c>action</c> is arm, disarm, preset:&lt;name&gt; or move.
     /// The button sends nothing; GuardianApp does.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]

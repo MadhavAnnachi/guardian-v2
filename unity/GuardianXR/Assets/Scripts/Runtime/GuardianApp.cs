@@ -35,8 +35,10 @@ namespace Guardian.XR
         private string loggedError;
         private bool quitHandled;
         private bool lastXr;
+        private bool physicalInput;
         private bool appFocused = true;
         private bool appPaused;
+        private float sceneDragDistance;
         private long? seenSeq;
         private string lastArm;
 
@@ -58,6 +60,7 @@ namespace Guardian.XR
                 if (desktopOverlay.reconnectButton != null)
                     desktopOverlay.reconnectButton.onClick.AddListener(Reconnect);
             }
+            Debug.Log("Guardian bridge URL: " + bridgeUrl);
             client.Start(bridgeUrl);
         }
 
@@ -72,6 +75,7 @@ namespace Guardian.XR
                 bool enteredDesktop = !xr;
                 lastXr = xr;
                 holdToCommand = false;
+                EndSceneDrag();
                 StopCommanding();
                 if (enteredDesktop && contentAnchor != null) contentAnchor.ResetOrigin();
             }
@@ -86,32 +90,76 @@ namespace Guardian.XR
                 Render(xr);
                 return;
             }
-            ShapedTarget shaped = xr ? UpdateXr(dt) : UpdateDesktop(dt);
+            if (contentAnchor != null)
+            {
+                bool commanding = xr && (contentAnchor.IsDragging || xrRig.GripHeld);
+                bool headValid = xr && xrRig.HeadTracked;
+                contentAnchor.Tick(dt, xr, commanding, xrRig != null ? xrRig.head : null, headValid);
+            }
+            bool dragging = xr && UpdateSceneDrag();
+            if (!dragging)
+            {
+                PollPointer(xr);
+                dragging = contentAnchor != null && contentAnchor.IsDragging;
+                if (!dragging) PollExplicitCommands(xr);
+            }
+
+            ShapedTarget shaped = dragging
+                ? new ShapedTarget { Target = shaper.Current, Enabled = false }
+                : xr ? UpdateXr(dt) : UpdateDesktop(dt);
             if (shaped.Invalidated)
                 SendAll(session.Invalidate(shaper.Current));
             string targetMsg = session.TickTarget(shaped, dt);
             if (targetMsg != null) client.Send(targetMsg);
 
-            PollExplicitCommands(xr);
-            PollPointer(xr);
             UpdateHover(xr);
             DrainReplies();
             NoteBridgeError();
-            if (contentAnchor != null)
-            {
-                bool commanding = xr
-                    ? xrRig != null && xrRig.GripHeld
-                    : holdToCommand || (!TextFieldFocused() && Held(Key.Space));
-                bool headValid = xr && xrRig != null && xrRig.head != null && xrRig.head.localPosition.y > 0.4f;
-                contentAnchor.Tick(dt, xr, commanding, xrRig != null ? xrRig.head : null, headValid);
-            }
             Render(xr);
+        }
+
+        private bool UpdateSceneDrag()
+        {
+            if (contentAnchor == null || !contentAnchor.IsDragging) return false;
+            if (!xrRig.RightTriggerHeld || !xrRig.TryGetPointerRay(out Ray pointerRay))
+            {
+                EndSceneDrag();
+                return false;
+            }
+            contentAnchor.Drag(pointerRay.GetPoint(sceneDragDistance));
+            return true;
+        }
+
+        private void EndSceneDrag()
+        {
+            if (contentAnchor != null) contentAnchor.EndDrag();
         }
 
         private ShapedTarget UpdateXr(float dt)
         {
-            double displacement = HandDisplacement();
-            return shaper.UpdateRelative(xrRig.GripHeld, xrRig.RightTracked, displacement, dt);
+            if (client.TryGetLatest(out var telemetry, out var age) &&
+                age <= StatusFormatter.StaleTelemetrySeconds &&
+                StatusFormatter.Kind(telemetry, true, age) != SourceKind.Disconnected)
+            {
+                bool physical = telemetry.Source == "QNX_LIVE_PHYSICAL";
+                if (physical != physicalInput && xrRig.GripHeld)
+                {
+                    shaper.Latch();
+                    SendAll(session.Invalidate(shaper.Current));
+                }
+                physicalInput = physical;
+            }
+
+            double displacement = physicalInput ? HandPitchDisplacement() : HandDisplacement();
+            return shaper.UpdateRelative(xrRig.GripHeld, xrRig.RightTracked, displacement, dt,
+                                         physicalInput ? 0.5 : (double?)null,
+                                         physicalInput ? 0.0025 : (double?)null);
+        }
+
+        private double HandPitchDisplacement()
+        {
+            if (!xrRig.TryGetPointerRay(out Ray ray)) return double.NaN;
+            return TargetShaper.PitchDisplacement(Vector3.Dot(ray.direction, Vector3.down));
         }
 
         private double HandDisplacement()
@@ -166,8 +214,8 @@ namespace Guardian.XR
         {
             if (xr)
             {
-                if (xrRig.TriggerPressedThisFrame && xrRig.RightTracked && xrRig.rightHand != null)
-                    TryPress(new Ray(xrRig.rightHand.position, xrRig.rightHand.forward));
+                if (xrRig.SelectPressedThisFrame && xrRig.TryGetPointerRay(out Ray pointerRay))
+                    TryPress(pointerRay, xrRig.RightTriggerPressedThisFrame);
                 return;
             }
             Mouse pointerMouse = Mouse.current;
@@ -180,15 +228,10 @@ namespace Guardian.XR
         private void UpdateHover(bool xr)
         {
             ClearHover();
-            bool showRay = xr && xrRig != null && xrRig.RightTracked && xrRig.rightHand != null;
-            Ray ray = default(Ray);
-            bool haveRay = false;
-            if (showRay)
-            {
-                ray = new Ray(xrRig.rightHand.position, xrRig.rightHand.forward);
-                haveRay = ray.direction.sqrMagnitude > 1e-8f;
-            }
-            else if (!xr && desktopCamera != null && Mouse.current != null && !IsPointerOverUi())
+            Ray ray = default;
+            bool showRay = xr && xrRig != null && xrRig.TryGetPointerRay(out ray);
+            bool haveRay = showRay;
+            if (!xr && desktopCamera != null && Mouse.current != null && !IsPointerOverUi())
             {
                 Vector2 mouse = Mouse.current.position.ReadValue();
                 ray = desktopCamera.ScreenPointToRay(new Vector3(mouse.x, mouse.y, 0f));
@@ -225,13 +268,23 @@ namespace Guardian.XR
             }
         }
 
-        private void TryPress(Ray ray)
+        private void TryPress(Ray ray, bool triggerPressed = false)
         {
             RaycastHit hit;
             if (!Physics.Raycast(ray, out hit, 8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 return;
             PanelButton button = ButtonOn(hit.collider);
             if (button == null) return;
+            if (button.action == "move")
+            {
+                if (triggerPressed && contentAnchor != null && contentAnchor.BeginDrag(hit.point))
+                {
+                    sceneDragDistance = hit.distance;
+                    StopCommanding();
+                    button.Pulse();
+                }
+                return;
+            }
             Activate(button);
         }
 
@@ -249,10 +302,6 @@ namespace Guardian.XR
             string action = button.action;
             if (action == "arm") SendCommand(session.RequestArm());
             else if (action == "disarm") SendCommand(session.RequestDisarm());
-            else if (action == "recenter")
-            {
-                if (contentAnchor != null) contentAnchor.Request();
-            }
             else if (action != null && action.StartsWith("preset:"))
             {
                 string preset = action.Substring("preset:".Length);
@@ -352,6 +401,7 @@ namespace Guardian.XR
         {
             appPaused = pause;
             if (!pause) return;
+            EndSceneDrag();
             holdToCommand = false;
             StopCommanding();
         }
@@ -361,9 +411,10 @@ namespace Guardian.XR
             appFocused = focus;
             if (focus)
             {
-                if (contentAnchor != null) contentAnchor.Request();
+                if (contentAnchor != null) contentAnchor.RequestOnFocus();
                 return;
             }
+            EndSceneDrag();
             // A window or headset app that is not in front must not keep commanding motion.
             holdToCommand = false;
             StopCommanding();

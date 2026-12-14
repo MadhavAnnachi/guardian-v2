@@ -78,9 +78,9 @@ values are rejected, never clamped.
 
 | field | meaning |
 | --- | --- |
-| `source` | `V1_COMPAT`: a `GUQ1` from `guardian_rt` arrived within the last 250 ms. `DISCONNECTED`: v1 mode with no live Pi; every backend field is `null`. `OFFLINE_MOCK`: started with `--mode mock`; the data comes from the TypeScript simulator, **not QNX**. `QNX_LIVE_SIM` / `QNX_LIVE_PHYSICAL` are reserved for a future native v2 QNX protocol. v1 mode **never** falls back to mock. |
+| `source` | `V1_COMPAT`: a `GUQ1` from `guardian_rt` arrived within the last 250 ms. `DISCONNECTED`: v1 mode with no live Pi; every backend field is `null`. `OFFLINE_MOCK`: started with `--mode mock`; the data comes from the TypeScript simulator, **not QNX**. `QNX_LIVE_PHYSICAL`: a fresh passive Pico report (flag `0x4`). `QNX_LIVE_SIM` is reserved. v1 mode **never** falls back to mock. |
 | `session`, `seq` | `guardian_rt` session (`qnx-<id>` or `mock-<id>`) and the `GUQ1` sequence number. |
-| `position_norm` | Paddle angle reported in `GUQ1`, divided by 1 rad. With `position_source: "LAB_ECHO"` (flag `0x1`), this is the lab angle echoed back by the Pi, so it lags by the injected delay. It is not an encoder reading. |
+| `position_norm` | Paddle angle reported in `GUQ1`, divided by 1 rad. With `position_source: "LAB_ECHO"` (flag `0x1`), this is the lab angle echoed back by the Pi, so it lags by the injected delay. With flag `0x4`, the bridge maps measured Pico travel to probe depth as `1 - travel`, with neutral at 0.5. Missing sensor samples produce null. |
 | `target_norm` | The operator target the bridge accepted (`null` when not enabled). |
 | `contact_force_n` | Measured contact force in newtons. There is no load cell, so this is **always `null`** in v1. Never substitute it with duty. |
 | `lab_model_force` | The bridge's own spring-damper force in v1 model units (not newtons). This is what `GUR1.contact_force` carries. |

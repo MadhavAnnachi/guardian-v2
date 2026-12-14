@@ -8,6 +8,38 @@ namespace Guardian.Tests
     {
         private const double Dt = 1.0 / 72.0;
 
+        [Test]
+        public void PhysicalGripRecentersAfterAnInputLimit()
+        {
+            var shaper = new TargetShaper(new ShaperConfig { SlewPerSecond = 100 });
+            shaper.UpdateRelative(true, true, 0, Dt, 0.5);
+            Assert.AreEqual(1.0, shaper.UpdateRelative(true, true, 0.3, Dt, 0.5).Target, 1e-9);
+            shaper.UpdateRelative(false, true, 0.3, Dt, 0.5);
+
+            Assert.AreEqual(0.5, shaper.UpdateRelative(true, true, 0.3, Dt, 0.5).Target, 1e-9);
+            Assert.Greater(shaper.UpdateRelative(true, true, 0.35, Dt, 0.5).Target, 0.5);
+            Assert.Less(shaper.UpdateRelative(true, true, 0.25, Dt, 0.5).Target, 0.5);
+        }
+
+        [Test]
+        public void PhysicalGripAcceptsSmallTrackedMoves()
+        {
+            var shaper = new TargetShaper(new ShaperConfig { SlewPerSecond = 100 });
+            shaper.UpdateRelative(true, true, 0, Dt, 0.5, 0.0025);
+            Assert.AreEqual(0.5, shaper.UpdateRelative(true, true, 0.002, Dt, 0.5, 0.0025).Target, 1e-9);
+            Assert.Greater(shaper.UpdateRelative(true, true, 0.004, Dt, 0.5, 0.0025).Target, 0.5);
+        }
+
+        [Test]
+        public void PhysicalPitchIsRelativeToTheGripAngle()
+        {
+            var shaper = new TargetShaper(new ShaperConfig { SlewPerSecond = 100 });
+            double startingPitch = TargetShaper.PitchDisplacement(-0.25);
+            Assert.AreEqual(0.5, shaper.UpdateRelative(true, true, startingPitch, Dt, 0.5).Target, 1e-9);
+            Assert.Greater(shaper.UpdateRelative(true, true, TargetShaper.PitchDisplacement(0), Dt, 0.5).Target, 0.5);
+            Assert.Less(shaper.UpdateRelative(true, true, TargetShaper.PitchDisplacement(-0.5), Dt, 0.5).Target, 0.5);
+        }
+
         private static ShapedTarget Hold(TargetShaper s, double disp, int frames, bool tracked = true)
         {
             ShapedTarget r = default(ShapedTarget);
@@ -162,7 +194,7 @@ namespace Guardian.Tests
         }
 
         [Test]
-        public void PanelNeverConfusesSourcesAndShowsNAForForce()
+        public void PanelDistinguishesSourcesAndLabelsEstimatedLoad()
         {
             var live = new Telemetry { Source = "V1_COMPAT", ArmState = "ARMED", Fault = "NONE", ContactForceN = null, AppliedDuty = 0.5 };
             Assert.AreEqual(SourceKind.Live, StatusFormatter.Kind(live, true, 0.1));
@@ -171,7 +203,7 @@ namespace Guardian.Tests
             Assert.AreEqual(SourceKind.Mock, StatusFormatter.Kind(new Telemetry { Source = "OFFLINE_MOCK" }, true, 0.1));
             StringAssert.Contains("NOT QNX", StatusFormatter.Banner(new Telemetry { Source = "OFFLINE_MOCK" }, true, 0.1));
             string body = StatusFormatter.Body(live, null);
-            StringAssert.Contains("contact     N/A", body);
+            StringAssert.Contains("estimated tissue load", body);
             StringAssert.DoesNotContain("0.50 N", body);
         }
     }

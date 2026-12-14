@@ -67,8 +67,7 @@ namespace Guardian.Core
             sb.AppendLine("target      " + F(t.TargetNorm, "0.000") + "    actual " + F(t.PositionNorm, "0.000") +
                           (t.PositionSource == "LAB_ECHO" ? " (lab echo)" : ""));
             sb.AppendLine("duty req    " + F(t.RequestedDuty, "+0.000;-0.000;0.000") + "    applied " + F(t.AppliedDuty, "+0.000;-0.000;0.000"));
-            sb.AppendLine("contact     " + (t.ContactForceN.HasValue ? F(t.ContactForceN, "0.00", " N") : "N/A") +
-                          "    model " + F(t.LabModelForce, "0.00"));
+            sb.AppendLine("estimated tissue load " + F(t.LabModelForce, "0.00"));
             sb.AppendLine("preset      " + (t.FaultPreset ?? "--") + "    link " + F(t.LinkAgeMs, "0", " ms") +
                           (t.SupervisorDown == true ? "    SUPERVISOR DOWN" : ""));
             if (!string.IsNullOrEmpty(lastReply)) sb.AppendLine("bridge      " + lastReply);

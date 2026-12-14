@@ -105,7 +105,7 @@ namespace Guardian.Tests
         }
 
         [Test]
-        public void NullFieldsStayDashAndForceSensorIsNotFitted()
+        public void NullFieldsStayDash()
         {
             var t = new Telemetry { Source = "V1_COMPAT" };
             ConsoleState state = ConsoleModel.Build(t, true, 0.0);
@@ -121,7 +121,7 @@ namespace Guardian.Tests
             Assert.AreEqual(ConsoleModel.Missing, state.CommandedText);
             Assert.AreEqual(ConsoleModel.Missing, state.TissueLoadText);
             Assert.AreEqual(ConsoleModel.Missing, state.DutyText);
-            Assert.AreEqual("Not fitted", state.ForceSensorText);
+            Assert.AreEqual(ConsoleModel.Missing, state.ProbePositionText);
         }
 
         [Test]
@@ -135,18 +135,17 @@ namespace Guardian.Tests
         }
 
         [Test]
-        public void LabModelForceIsLabelledAsAModelAndSensorIsSeparate()
+        public void EstimatedLoadAndPositionIgnoreContactForce()
         {
             Telemetry t = LivePacket();
             t.ContactForceN = 0.4;
             ConsoleState state = ConsoleModel.Build(t, true, 0.1);
             Assert.AreEqual("1.25", state.TissueLoadText);
-            Assert.AreEqual("0.40 N", state.ForceSensorText);
-            StringAssert.Contains("model", ConsoleModel.TissueLoadLabel);
-            StringAssert.Contains("lab", ConsoleModel.TissueLoadLabel);
+            Assert.AreEqual("50.0%", state.ProbePositionText);
+            Assert.AreEqual("Estimated tissue load", ConsoleModel.TissueLoadLabel);
             StringAssert.DoesNotContain("sensor", ConsoleModel.TissueLoadLabel);
             StringAssert.DoesNotContain("sensor", state.TissueLoadText);
-            Assert.AreEqual("Force sensor", ConsoleModel.ForceSensorLabel);
+            Assert.AreEqual("Probe position", ConsoleModel.ProbePositionLabel);
         }
 
         [Test]

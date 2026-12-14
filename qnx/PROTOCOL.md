@@ -37,8 +37,10 @@ is on; the dashboard itself stays on 127.0.0.1:4747. Packed little-endian.
 | `GUQ1` request | rt → lab, every tick | 52 | magic, session, seq, flags, `generated_at_ns` (i64), requested, applied, authority, arm_state, fault, info_age_ms, paddle_angle |
 | `GUR1` response | lab → rt | 40 | magic, session, seq (echo), rearm_token, disarm_token, `echo_generated_at_ns` (i64), contact_force, paddle_angle, wall_position |
 
-Flags: `0x1` angle comes from the lab (no encoder until the Pico lands), `0x2`
-the last MsgSend to the supervisor failed.
+Flags: `0x1` angle comes from the lab, `0x2` supervisor IPC failed, and
+`0x4` indicates passive Pico telemetry. With `0x4`, `paddle_angle` carries
+calibrated travel on [0, 1] (neutral 0.5) or NaN after 250 ms without a sample.
+The bridge does not send `GUR1` responses to passive reports.
 
 - The lab echoes `generated_at_ns` untouched, so information age is
   `now - echo` on the Pi's own clock. rt always forwards the newest echo, so
@@ -65,6 +67,30 @@ Pico → Host/QNX:
 ```text
 STAT <session> <seq> <angle_raw> <angle_norm> <duty> <armed> <fault>\n
 ```
+
+For the Quest motor bench, `GUQ1` flag `0x8` selects measured travel and
+position control. The motor-mode `GUR1` uses `wall_position = -1` to
+identify this mode. Its `paddle_angle` carries the requested normalized depth,
+and `contact_force` carries the signed duty bound in the existing wire units.
+A zero bound cancels the trajectory. With fresh data, `guardian_rt` advances
+a speed- and acceleration-limited depth trajectory and requests bounded duty
+from the supervisor. The simulated lab retains its original wire semantics. Its Pico firmware uses integer permille duty
+and emits `MOTOR <raw> <angle> <armed> <duty_permille> <ready>`.
+The Pico keeps reporting measured travel outside the powered guard and sets
+`ready=0`. On the UDP side flag `0x10` means motion is inhibited. Bench commands use
+the same four fields for each operation:
+
+```text
+ARM <session> <seq> 0
+CMD <session> <seq> <duty_permille>
+DISARM <session> <seq> 0
+```
+
+The supervisor must accept ARM, and the Pico must confirm its latch before
+QNX forwards nonzero duty. QNX discards stale commands and the Pico latches
+off on a 100 ms command gap. Motor bench position and applied duty are
+reported by the Pico. The bench serial link is separate from the passive
+`STAT` path above.
 
 ## Policy
 

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
+using UnityEngine.XR.OpenXR.Features.Interactions;
+using XRController = UnityEngine.InputSystem.XR.XRController;
 
 namespace Guardian.XR
 {
@@ -19,16 +21,31 @@ namespace Guardian.XR
         private readonly List<XRInputSubsystem> inputSubsystems = new List<XRInputSubsystem>();
         private bool originApplied;
         private bool gripHeld;
-        private bool triggerWasDown;
+        private bool selectWasDown;
         private bool bWasDown;
         private Vector3 rightLocalPosition;
 
         public bool XrActive { get { return XRSettings.isDeviceActive; } }
+        public bool HeadTracked { get; private set; }
         public bool RightTracked { get; private set; }
         public bool GripHeld { get { return gripHeld; } }
-        public bool TriggerPressedThisFrame { get; private set; }
+        public bool RightTriggerHeld { get; private set; }
+        public bool RightTriggerPressedThisFrame { get; private set; }
+        private bool triggerWasDown;
+        public bool SelectPressedThisFrame { get; private set; }
         public bool BPressedThisFrame { get; private set; }
         public Vector3 RightLocalPosition { get { return rightLocalPosition; } }
+
+        public bool TryGetPointerRay(out Ray ray)
+        {
+            ray = default;
+            if (!RightTracked || rightHand == null) return false;
+
+            // The grip's forward axis runs along the handle. Point across it,
+            // toward the panel when the controller is held upright.
+            ray = new Ray(rightHand.position, -rightHand.up);
+            return true;
+        }
 
         private void Start()
         {
@@ -37,7 +54,9 @@ namespace Guardian.XR
 
         private void Update()
         {
-            TriggerPressedThisFrame = false;
+            SelectPressedThisFrame = false;
+            RightTriggerPressedThisFrame = false;
+            RightTriggerHeld = false;
             BPressedThisFrame = false;
             if (!originApplied && XrActive)
                 originApplied = TryFloorOrigin();
@@ -46,11 +65,13 @@ namespace Guardian.XR
                 rightHand.gameObject.SetActive(XrActive);
             if (!XrActive)
             {
+                HeadTracked = false;
+                triggerWasDown = true;
+                selectWasDown = true;
                 RightTracked = false;
                 return;
             }
-            if (!TryApplyNode(XRNode.CenterEye, head))
-                TryApplyNode(XRNode.Head, head);
+            HeadTracked = TryApplyNode(XRNode.CenterEye, head) || TryApplyNode(XRNode.Head, head);
             ReadRightHand();
         }
 
@@ -73,9 +94,10 @@ namespace Guardian.XR
             InputDevice device = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             if (!device.isValid)
             {
-                // Treat buttons as still held: a reconnecting controller with the trigger
+                // Treat buttons as still held: a reconnecting controller with a select control
                 // already down must not produce a "press" (which could hit Arm).
                 RightTracked = false;
+                selectWasDown = true;
                 triggerWasDown = true;
                 bWasDown = true;
                 return;
@@ -86,7 +108,7 @@ namespace Guardian.XR
                            device.TryGetFeatureValue(CommonUsages.deviceRotation, out rot);
             bool tracked;
             bool reportedTracking = device.TryGetFeatureValue(CommonUsages.isTracked, out tracked);
-            RightTracked = reportedTracking && tracked;
+            RightTracked = gotPose && (!reportedTracking || tracked);
             // Ignore an untracked zero pose so a lost controller does not jump to the floor.
             if (gotPose && (!reportedTracking || tracked))
             {
@@ -111,10 +133,32 @@ namespace Guardian.XR
                 }
             }
 
-            float trigger;
-            bool triggerDown = device.TryGetFeatureValue(CommonUsages.trigger, out trigger) && trigger > 0.6f;
-            TriggerPressedThisFrame = triggerDown && !triggerWasDown;
-            triggerWasDown = triggerDown;
+            // Quest exposes select controls through its OpenXR controller layout.
+            // Keep the generic XR readings available for compatible controllers.
+            bool triggerDown = XRController.rightHand switch
+            {
+                MetaQuestTouchPlusControllerProfile.QuestTouchPlusController touchPlus =>
+                    touchPlus.triggerPressed.isPressed,
+                OculusTouchControllerProfile.OculusTouchController touch =>
+                    touch.triggerPressed.isPressed,
+                _ => false
+            };
+            triggerDown |= (device.TryGetFeatureValue(CommonUsages.trigger, out float trigger) && trigger > 0.6f)
+                        || (device.TryGetFeatureValue(CommonUsages.triggerButton, out bool triggerButton) && triggerButton);
+            bool primaryDown = XRController.rightHand switch
+            {
+                MetaQuestTouchPlusControllerProfile.QuestTouchPlusController touchPlus =>
+                    touchPlus.primaryButton.isPressed,
+                OculusTouchControllerProfile.OculusTouchController touch =>
+                    touch.primaryButton.isPressed,
+                _ => false
+            };
+            primaryDown |= device.TryGetFeatureValue(CommonUsages.primaryButton, out bool primary) && primary;
+            RightTriggerHeld = RightTracked && triggerDown;
+            RightTriggerPressedThisFrame = RightTriggerHeld && !triggerWasDown;
+            SelectPressedThisFrame = RightTriggerPressedThisFrame || (RightTracked && primaryDown && !selectWasDown);
+            triggerWasDown = !RightTracked || triggerDown;
+            selectWasDown = !RightTracked || primaryDown;
 
             bool b;
             if (device.TryGetFeatureValue(CommonUsages.secondaryButton, out b))
@@ -129,6 +173,7 @@ namespace Guardian.XR
             if (target == null) return false;
             InputDevice device = InputDevices.GetDeviceAtXRNode(node);
             if (!device.isValid) return false;
+            if (device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && !tracked) return false;
             Vector3 pos;
             Quaternion rot;
             if (!device.TryGetFeatureValue(CommonUsages.devicePosition, out pos)) return false;

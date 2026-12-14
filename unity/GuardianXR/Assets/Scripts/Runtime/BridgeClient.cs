@@ -245,10 +245,11 @@ namespace Guardian.XR
         {
             Task recv = ReceiveLoop(ws, ct);
             Task send = SendLoop(ws, gen, ct);
-            await Task.WhenAny(recv, send).ConfigureAwait(false);
+            Task finished = await Task.WhenAny(recv, send).ConfigureAwait(false);
             try { ws.Abort(); } catch (Exception) { }
             try { await Task.WhenAll(recv, send).ConfigureAwait(false); }
             catch (Exception) { }
+            await finished.ConfigureAwait(false);
         }
 
         private async Task SendLoop(ClientWebSocket ws, int gen, CancellationToken ct)
@@ -283,9 +284,23 @@ namespace Guardian.XR
             byte[] message = new byte[MaxMessageBytes];
             int filled = 0;
             bool overflow = false;
+            using var receiveTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             while (!ct.IsCancellationRequested && ws.State == WebSocketState.Open)
             {
-                WebSocketReceiveResult result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct).ConfigureAwait(false);
+                WebSocketReceiveResult result;
+                receiveTimeout.CancelAfter(TimeSpan.FromSeconds(4));
+                try
+                {
+                    result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), receiveTimeout.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    throw new TimeoutException("no data received from the bridge for 4 seconds");
+                }
+                finally
+                {
+                    receiveTimeout.CancelAfter(Timeout.Infinite);
+                }
                 if (result.MessageType == WebSocketMessageType.Close) return;
                 if (result.MessageType != WebSocketMessageType.Text)
                 {

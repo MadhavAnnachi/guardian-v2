@@ -3,16 +3,44 @@ using UnityEngine;
 namespace Guardian.XR
 {
     /// <summary>
-    /// In XR, once the head pose has been valid for 0.5 s, puts the user's eye at (0, 1.55, 0) in ContentRoot.
-    /// Repeats on recenter and when focus returns. Defers while a hold or grip is active. Desktop is a no-op.
+    /// In XR, once tracking is stable, places the console in front of the user's eye.
+    /// Repeats on focus until the scene is manually placed. Defers while a hold or grip is active. Desktop is a no-op.
     /// </summary>
     public sealed class ContentAnchor : MonoBehaviour
     {
         public Transform contentRoot;
 
+        // A level gaze reaches the surgical site overlay. The contact surface
+        // sits just below it, with the viewer back from the front of the bench.
+        private static readonly Vector3 ViewerPosition = new Vector3(0f, 1.11f, -0.46f);
+
         private bool pending = true;
         private bool placed;
         private float validFor;
+        private bool manuallyPlaced;
+        private Vector3 dragOffset;
+
+        public bool IsDragging { get; private set; }
+
+        public bool BeginDrag(Vector3 grabPoint)
+        {
+            if (!placed || contentRoot == null) return false;
+            dragOffset = contentRoot.position - grabPoint;
+            pending = false;
+            manuallyPlaced = true;
+            IsDragging = true;
+            return true;
+        }
+
+        public void Drag(Vector3 grabPoint)
+        {
+            Vector3 position = grabPoint + dragOffset;
+            if ((contentRoot.position - position).sqrMagnitude < 1e-8f) return;
+            contentRoot.position = position;
+            Physics.SyncTransforms();
+        }
+
+        public void EndDrag() => IsDragging = false;
 
         public void Tick(float dt, bool xrActive, bool commanding, Transform head, bool headPoseValid)
         {
@@ -26,15 +54,17 @@ namespace Guardian.XR
             placed = true;
         }
 
-        public void Request()
+        public void RequestOnFocus()
         {
-            pending = true;
+            if (!manuallyPlaced) pending = true;
         }
 
         public void ResetOrigin()
         {
             if (contentRoot == null) return;
             contentRoot.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            EndDrag();
+            manuallyPlaced = false;
             placed = false;
             validFor = 0f;
             pending = true;
@@ -46,8 +76,9 @@ namespace Guardian.XR
             forward.y = 0f;
             if (forward.sqrMagnitude < 1e-6f) forward = Vector3.forward;
             Quaternion yaw = Quaternion.LookRotation(forward.normalized, Vector3.up);
-            Vector3 eye = yaw * new Vector3(0f, 1.55f, 0f);
-            contentRoot.SetPositionAndRotation(head.position - eye, yaw);
+            contentRoot.SetPositionAndRotation(head.position - yaw * ViewerPosition, yaw);
+            // The console buttons move with this root and are raycast this frame.
+            Physics.SyncTransforms();
         }
     }
 }

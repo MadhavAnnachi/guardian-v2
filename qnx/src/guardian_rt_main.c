@@ -1,6 +1,8 @@
 #include "guardian_ipc.h"
 #include "guardian_msg.h"
+#include "guardian_pico.h"
 #include "guardian_time.h"
+#include "guardian_trajectory.h"
 #include "guardian_udp.h"
 
 #include <math.h>
@@ -105,6 +107,8 @@ int main(int argc, char **argv) {
   int seconds = -1;
   const char *demo = "wall";
   const char *lab = NULL;
+  const char *pico_device = NULL;
+  int pico_motor = 0;
 
   for (int i = 1; i < argc; ++i) {
     if (strcmp(argv[i], "--chid") == 0 && i + 1 < argc) {
@@ -115,10 +119,27 @@ int main(int argc, char **argv) {
       demo = argv[++i];
     } else if (strcmp(argv[i], "--lab") == 0 && i + 1 < argc) {
       lab = argv[++i];
+    } else if (strcmp(argv[i], "--pico-passive") == 0 || strcmp(argv[i], "--pico-motor") == 0) {
+      if (i + 1 == argc) {
+        fprintf(stderr, "[rt] --pico-passive requires a serial device path\n");
+        return 2;
+      }
+      pico_motor = strcmp(argv[i], "--pico-motor") == 0;
+      pico_device = argv[++i];
     } else if (strcmp(argv[i], "--seconds") == 0 && i + 1 < argc) {
       seconds = atoi(argv[++i]);
     }
   }
+  guardian_pico_t pico = {.fd = -1};
+  if (pico_device && !lab) {
+    fprintf(stderr, "[rt] --pico-passive requires --lab IP[:PORT]\n");
+    return 2;
+  }
+  if (pico_device && guardian_pico_open(&pico, pico_device, pico_motor) != 0) {
+    perror(pico_device);
+    return 1;
+  }
+
   if (hz < 50) hz = 50;
   if (hz > 1000) hz = 1000;
   if (seconds < 0) seconds = lab ? 0 : 8;
@@ -150,6 +171,9 @@ int main(int argc, char **argv) {
   int controller_alive = 1;
   int drop_packets = 0;
   int armed = 0;
+  int64_t motor_armed_at_ns = 0;
+  guardian_trajectory_t motor_trajectory = {0};
+  int64_t last_motor_tick_ns = 0;
 
   guardian_udp_response_t latest;
   memset(&latest, 0, sizeof(latest));
@@ -171,6 +195,12 @@ int main(int argc, char **argv) {
           session,
           seconds);
 
+  if (pico_device) {
+    send_disarm(conn, session, seq, period_ns);
+    if (pico_motor) guardian_pico_command(&pico, "DISARM", session, seq, 0);
+    fprintf(stderr, "[rt] Pico %s from %s\n", pico_motor ? "motor" : "telemetry", pico_device);
+  }
+
   /* Phase 0 (demo only): re-arm at neutral before any wall contact. */
   if (!lab) {
     const int64_t now = guardian_now_ns();
@@ -191,7 +221,10 @@ int main(int argc, char **argv) {
     int64_t echo_ns = now;
     int has_fresh = 0;
 
-    if (lab) {
+    if (pico_device) angle = guardian_pico_position(&pico, now);
+    if (pico_device && !pico_motor) {
+      has_fresh = isfinite(angle);
+    } else if (lab) {
       guardian_udp_response_t r;
       const int got = guardian_udp_poll_response(&udp, session, &r);
       if (got > 0) {
@@ -212,8 +245,12 @@ int main(int argc, char **argv) {
          * growing and the supervisor fades on real staleness. */
         force = latest.contact_force;
         echo_ns = latest.echo_generated_at_ns;
-        angle = latest.paddle_angle;
-        has_fresh = 1;
+        if (!pico_motor) angle = latest.paddle_angle;
+        has_fresh = !pico_motor || (pico.ready && isfinite(angle) && now >= echo_ns && now - echo_ns <= 80000000LL);
+        if (pico_motor && (!isfinite(force) ||
+                           latest.wall_position != GUARDIAN_MOTOR_TRAJECTORY_MARKER ||
+                           !isfinite(latest.paddle_angle) || latest.paddle_angle < 0 ||
+                           latest.paddle_angle > 1)) has_fresh = 0;
       }
     } else {
       /* Hold neutral 0.4s, sweep into wall, retreat after 4s. */
@@ -228,20 +265,42 @@ int main(int argc, char **argv) {
       }
     }
 
-    const float requested = has_fresh ? duty_from_force(force) : 0.0f;
+    float requested = has_fresh ? duty_from_force(force) : 0.0f;
 
     if (lab && have_response) {
-      if (latest.disarm_token != disarm_token) {
+      const int motor_bridge_reset = pico_motor &&
+          (latest.disarm_token < disarm_token || latest.rearm_token < rearm_token);
+      if (motor_bridge_reset || latest.disarm_token != disarm_token) {
         disarm_token = latest.disarm_token;
         send_disarm(conn, session, seq, period_ns);
+        if (pico_motor) {
+          guardian_pico_command(&pico, "DISARM", session, seq, 0);
+          armed = 0;
+          rearm_token = latest.rearm_token;
+        }
       }
       if (latest.rearm_token != rearm_token) {
         rearm_token = latest.rearm_token;
         armed = send_rearm(
             conn, session, seq, now, echo_ns, requested, has_fresh, period_ns);
+        if (pico_motor && armed) {
+          motor_armed_at_ns = now;
+          if (!guardian_pico_command(&pico, "ARM", session, seq, 0)) {
+            send_disarm(conn, session, seq, period_ns);
+            armed = 0;
+          }
+        }
       }
     } else if (!lab && !armed && has_fresh && fabs(requested) < 0.05) {
       armed = send_rearm(conn, session, seq, now, now, 0.0f, 1, period_ns);
+    }
+
+    if (pico_motor) {
+      const double elapsed = last_motor_tick_ns ? (double)(now - last_motor_tick_ns) / 1e9 : dt;
+      last_motor_tick_ns = now;
+      requested = guardian_trajectory_step(&motor_trajectory, 1.0 - angle,
+                                           latest.paddle_angle,
+                                           armed && pico.armed && has_fresh ? requested : 0.0f, elapsed);
     }
 
     if (controller_alive) {
@@ -275,20 +334,49 @@ int main(int argc, char **argv) {
         last_status = status;
       }
 
+      if (pico_motor && tick % (hz / 50) == 0) {
+        if (armed && rc == 0 && has_fresh && last_status.arm_state == GUARDIAN_ARMED &&
+            (pico.armed || now - motor_armed_at_ns < 80000000LL)) {
+          const int duty = pico.armed && requested * last_status.applied_duty > 0
+                               ? (int)(last_status.applied_duty * 1000) : 0;
+          guardian_pico_command(&pico, "CMD", session, seq, duty);
+        } else {
+          guardian_pico_command(&pico, "DISARM", session, seq, 0);
+          if (armed) {
+            send_disarm(conn, session, seq, period_ns);
+            armed = 0;
+          }
+        }
+      }
+
+      if (pico_motor && (!armed || !has_fresh || !pico.armed)) {
+        last_status.arm_state = GUARDIAN_DISARMED;
+        last_status.applied_duty = 0;
+        last_status.authority = 0;
+      }
+
       if (lab) {
         guardian_udp_request_t req;
         memset(&req, 0, sizeof(req));
         req.magic = GUARDIAN_UDP_REQUEST_MAGIC;
         req.session_id = session;
         req.sequence = seq;
-        req.flags = flags | GUARDIAN_UDP_FLAG_ANGLE_FROM_LAB;
+        req.flags = flags | (pico_motor ? GUARDIAN_UDP_FLAG_PICO_MOTOR
+                             : pico_device ? GUARDIAN_UDP_FLAG_PICO_PASSIVE
+                                           : GUARDIAN_UDP_FLAG_ANGLE_FROM_LAB);
+        if (pico_motor && (!isfinite(angle) || !pico.ready))
+          req.flags |= GUARDIAN_UDP_FLAG_PICO_INHIBITED;
         req.generated_at_ns = now;
         req.requested_duty = requested;
-        req.applied_duty = last_status.applied_duty;
+        req.applied_duty = pico_motor && isfinite(angle) ? pico.duty / 1000.0f
+                                                          : last_status.applied_duty;
         req.authority = last_status.authority;
         req.arm_state = last_status.arm_state;
-        req.fault = last_status.fault;
-        req.info_age_ms = has_fresh ? (float)((double)(now - echo_ns) / 1e6) : -1.0f;
+        req.fault = pico_motor && isfinite(angle) && !pico.ready
+                        ? GUARDIAN_FAULT_OUT_OF_RANGE : last_status.fault;
+        /* Show elapsed information age even after the motor freshness gate trips. */
+        const int show_age = pico_motor ? have_response && now >= echo_ns : !pico_device && has_fresh;
+        req.info_age_ms = show_age ? (float)((double)(now - echo_ns) / 1e6) : -1.0f;
         req.paddle_angle = (float)angle;
         guardian_udp_send_request(&udp, &req);
         if (tick % hz == 0) {
@@ -333,6 +421,7 @@ int main(int argc, char **argv) {
     }
   }
 
+  if (pico_motor) guardian_pico_command(&pico, "DISARM", session, seq, 0);
   guardian_udp_close(&udp);
   guardian_disconnect(conn);
   return 0;

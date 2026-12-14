@@ -35,7 +35,7 @@ namespace Guardian.Core
         public string IndentationText;
         public string CommandedText;
         public string TissueLoadText;
-        public string ForceSensorText;
+        public string ProbePositionText;
         public string DutyText;
         public bool ShowProbe;
         public bool ShowSiteOverlay;
@@ -46,8 +46,8 @@ namespace Guardian.Core
     public static class ConsoleModel
     {
         public const string Missing = "\u2014";
-        public const string TissueLoadLabel = "Tissue load (lab model)";
-        public const string ForceSensorLabel = "Force sensor";
+        public const string TissueLoadLabel = "Estimated tissue load";
+        public const string ProbePositionLabel = "Probe position";
 
         public static ConsoleState Build(Telemetry t, bool connected, double ageS)
         {
@@ -87,7 +87,7 @@ namespace Guardian.Core
             state.IndentationText = DepthText(t != null ? t.PositionNorm : null);
             state.CommandedText = DepthText(t != null ? t.TargetNorm : null);
             state.TissueLoadText = Number(t != null ? t.LabModelForce : null, "0.00");
-            state.ForceSensorText = ForceText(t);
+            state.ProbePositionText = Number(t != null ? t.PositionNorm : null, "0.0%");
             state.DutyText = DutyOf(t);
             return state;
         }
@@ -232,13 +232,6 @@ namespace Guardian.Core
             return "Above tissue " + Mm(above.Value);
         }
 
-        private static string ForceText(Telemetry t)
-        {
-            if (t == null) return Missing;
-            double value;
-            if (!Finite(t.ContactForceN, out value)) return "Not fitted";
-            return value.ToString("0.00", CultureInfo.InvariantCulture) + " N";
-        }
 
         private static string DutyOf(Telemetry t)
         {

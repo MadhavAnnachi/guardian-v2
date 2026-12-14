@@ -1,10 +1,12 @@
 import os from "node:os";
+import { isIPv4 } from "node:net";
 
 import { Bridge, DEFAULT_OPTIONS, type BridgeMode, type BridgeOptions } from "./bridge.ts";
 
 const USAGE = `guardian-v2 bridge
 
   npm start -- [--mode v1|mock] [--bind IP] [--ws-port 47471]
+               [--motor-pi IP --motor-quest IP]
                [--udp-bind 0.0.0.0] [--udp-port 47470] [--telemetry-hz 30]
 
   --mode v1    (default) act as the v1 lab for guardian_rt --lab <laptop-ip>
@@ -36,6 +38,13 @@ function parseArgs(argv: string[]): Partial<BridgeOptions> {
         o.wsHost = v;
         i++;
         break;
+      case "--motor-pi":
+      case "--motor-quest":
+        if (!v || !isIPv4(v)) throw new Error(`${a} needs an IPv4 address`);
+        if (a === "--motor-pi") o.motorPi = v;
+        else o.motorQuest = v;
+        i++;
+        break;
       case "--ws-port":
         o.wsPort = num(v, a);
         i++;
@@ -63,6 +72,9 @@ function parseArgs(argv: string[]): Partial<BridgeOptions> {
       default:
         throw new Error(`unknown argument ${a}`);
     }
+  }
+  if (Boolean(o.motorPi) !== Boolean(o.motorQuest) || (o.motorPi && o.mode === "mock")) {
+    throw new Error("motor mode needs both peer addresses and v1 UDP mode");
   }
   return o;
 }

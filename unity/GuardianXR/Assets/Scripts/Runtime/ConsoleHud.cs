@@ -27,7 +27,7 @@ namespace Guardian.XR
         public TMP_Text indentationText;
         public TMP_Text commandedText;
         public TMP_Text tissueLoadText;
-        public TMP_Text forceSensorText;
+        public TMP_Text probePositionText;
         public TMP_Text dutyText;
         public TMP_Text toastText;
         public PanelButton[] segments;
@@ -51,7 +51,7 @@ namespace Guardian.XR
             SetPlain(indentationText, state.IndentationText, false);
             SetPlain(commandedText, state.CommandedText, false);
             SetPlain(tissueLoadText, state.TissueLoadText, false);
-            SetPlain(forceSensorText, state.ForceSensorText, state.ForceSensorText == "Not fitted");
+            SetPlain(probePositionText, state.ProbePositionText, false);
             SetPlain(dutyText, state.DutyText, false);
             ApplyAuthorityBar(state);
             ApplySegments(state);
