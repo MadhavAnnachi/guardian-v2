@@ -44,7 +44,7 @@ values are rejected, never clamped.
 | `target` | `target_mode` = `"position_norm"`, `target` in [0, 1], `enabled` bool | Sent at 30–60 Hz. While `enabled`, the lab paddle angle slews (≤ 1.5 rad/s) toward `target × 1 rad`. `enabled:false`, or no target for 250 ms, means the angle holds (no motion requests). |
 | `arm` | — | Asks QNX to re-arm: bumps `rearm_token`. The bridge refuses (ack `ok:false`) unless the link is live, `info_age_ms ≤ 80` and `abs(requested_duty) < 0.05`. The Pi supervisor checks the same things again. |
 | `disarm` | — | Bumps `disarm_token`, and `guardian_rt` sends `DISARM` to the supervisor. |
-| `set_fault_preset` | `preset`: `healthy`, `delay_100ms`, `delay_200ms`, `delay_300ms`, `dropout` | Delays or drops the `GUR1` responses created from now on. Responses already queued keep their delay, as in v1 `remote-sim.ts`. |
+| `set_fault_preset` | `preset`: `healthy`, `delay_20ms`, `delay_50ms`, `delay_70ms`, `delay_90ms`, `delay_100ms`, `delay_120ms`, `delay_200ms`, `delay_300ms`, `dropout` | Delays or drops the `GUR1` responses created from now on. Responses already queued keep their delay. |
 
 ### Operator session
 

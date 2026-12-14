@@ -91,7 +91,8 @@ $P = "C:\GuardianBuild\GuardianXR"
 
 Or in the editor: **Guardian ▸ Configure Project (Quest + Desktop)**, then
 **Guardian ▸ Build GuardianLab Scene**, open `Assets/Scenes/GuardianLab.unity`
-and press Play.
+and press Play. Rebuild the scene before using Play mode to pick up the current
+scenario buttons. Both player build commands regenerate it automatically.
 
 The scene is a remote tissue-palpation console (see `docs/demo-scenario.md`):
 a gantry-mounted probe over a 3D-printed tissue phantom, a link-health panel,
@@ -99,8 +100,9 @@ a probe panel and a control dock (Arm, Disarm, network scenario, Move).
 Panel buttons are clicked with the mouse on desktop or the controller trigger
 on the Quest. Desktop keys: hold **Space** to command, **Down/Up** or the
 mouse wheel move the probe deeper/shallower, **H** latches the hold,
-**R** arm, **X** disarm, **0–4** network scenario
-(nominal / +100 / +200 / +300 ms / dropout), **F2** bridge URL card.
+**R** arm, **X** disarm, **0–9** network scenario
+(0 Nominal, 1 +100 ms, 2 +200 ms, 3 +300 ms, 4 Dropout, 5 +20 ms,
+6 +50 ms, 7 +70 ms, 8 +90 ms, 9 +120 ms), **F2** bridge URL card.
 Input is the Input System package only ("Both" is unsupported on Android).
 Rendering is URP (desktop: HDR + post-processing; Quest: no post). Fonts are
 Inter and JetBrains Mono (SIL OFL, licences in `Assets/Fonts`).
@@ -142,13 +144,23 @@ The app appears under **Library ▸ Unknown Sources**.
 In the headset, **hold the right grip** to command: moving the hand along the
 bench axis moves the target, and letting go stops motion requests. Aim the
 right controller at a panel button and pull the **trigger** to press it.
-Hold the **trigger** on **Move**, then drag the console into place and release.
+The table is placed once and saved in the Quest's floor tracking coordinates.
+It stays put when the app loses focus and is restored on the next launch in
+the same tracking space. Press **X** on the left controller to place it in
+front of you again. Hold the **trigger** on **Move** to drag it and release
+to save the new position.
 Starting a drag disarms the demo.
 **B** disarms. Losing tracking, pausing or quitting the app sends a disarm.
 Nothing arms on its own: press **Arm** with the probe out of the wall
 (neutral duty).
 
 ## 4. Fault demo script (V1_COMPAT)
+
+These steps use the QNX simulated plant. The added +20, +50, +70, +90,
+and +120 ms settings let you sample the approach to the 80 ms fade threshold.
+The measured age also includes the live link and processing time. See the
+[hardware bring-up](../hardware/BRINGUP.md#quest-motor-bench) for the powered
+bench behavior.
 
 1. Bridge in v1 mode and Pi running: the panel shows `LIVE QNX (V1_COMPAT)`,
    `DISARMED / SUPERVISOR_HOLD`.

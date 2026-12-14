@@ -118,9 +118,13 @@ guardian_status_msg_t guardian_supervise(
     }
   }
 
-  const float limited =
-      clampf(cmd->requested_duty, -cfg->duty_limit, cfg->duty_limit);
-  const float target = st->armed_latch ? limited * authority : 0.0f;
+  /* A physical trajectory spends authority on speed, not breakaway torque.
+   * Keep the bench duty cap and require positive authority and a fresh heartbeat. */
+  const int speed_scaled = cmd->trajectory_speed_scaled == 1;
+  const float cap = speed_scaled ? fminf(cfg->duty_limit, 0.255f) : cfg->duty_limit;
+  const float limited = clampf(cmd->requested_duty, -cap, cap);
+  const float gain = speed_scaled ? (cmd->has_fresh_packet && authority > 0.0f ? 1.0f : 0.0f) : authority;
+  const float target = st->armed_latch ? limited * gain : 0.0f;
   st->applied_duty = slew(st->applied_duty, target, cfg->slew_limit);
   st->last_authority = authority;
   st->last_fault = fault;

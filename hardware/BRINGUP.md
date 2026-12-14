@@ -115,14 +115,40 @@ grip to stop commanding motion. Tilt the other way to reverse while holding
 the grip. The Pico pauses before reversing. Press **B** or **Disarm** to
 latch the supervisor disarmed.
 
-Use the Quest's **Nominal**, **+100 ms**, **+200 ms**, **+300 ms**, and
-**Dropout** options to demonstrate the live QNX link. Run the fault demo with
-motor power off. The bridge inserts delay into the actual reply path while
-QNX keeps measuring information age from its original timestamp. Each delay
-exceeds the motor path's 80 ms freshness limit and causes a disarm.
-An explicit Disarm can still reach the Pi during a fault. Select **Nominal**
-and explicitly arm again to resume. For the supervisor's 80–250 ms gradual
-fade demonstration, use the unpowered [simulated lab run](../docs/runbook.md#4-fault-demo-script-v1_compat).
+Use **Nominal** to arm, then select a delay preset. **+20**, **+50**,
+**+70**, **+90**, and **+120 ms** cover the approach to and onset of fade.
+**+200 ms**, **+300 ms**, and **Dropout** are stress cases. The fault preset delays the position command while a separate
+current packet sequence lets the Pi check heartbeat freshness. QNX reduces
+the trajectory speed as the delayed command ages. The motor retains its
+breakaway PWM floor while authorized, so lower authority does not just
+result in sub-breakaway PWM. **+100 ms** and **+200 ms** should remain in
+**FADING** with reduced speed. **+300 ms** reaches zero authority, and real
+heartbeat loss, including **Dropout**, still trips the 80 ms motor gate.
+Release and **B** stop immediately. Return to **Nominal** and explicitly
+arm again to resume.
+
+Run `make -C qnx bin/bench_tracking` and `qnx/bin/bench_tracking` for the
+repeatable tracking comparison. It uses the production C controller and
+supervisor policy with an illustrative simulated plant. The CSV reports
+RMS position error as percent of travel, samples within 3% of travel, and a
+tracking index defined as `100 × nominal RMSE / scenario RMSE`. Nominal 100
+is a reference index. The comparison row with age correction off is a
+simulation-only counterfactual.
+
+The fixed-path physical benchmark runs the same approach, dwell, and retract
+across Nominal, +20, +50, +70, +90, +120, and +200 ms. The initial depth is
+checked against a common starting window before each run. Raw traces retain
+both the preplanned reference and the bridge target, measured depth, age,
+authority, PWM, and arm state.
+
+For an attended replay use a loopback-only bridge
+(`--bind 127.0.0.1 --motor-quest 127.0.0.1`) and keep the operator at the
+hardware cutoff. From `bridge/`, first run
+`npx tsx scripts/run-tracking-bench.ts --dry /tmp/guardian-dry` with motor
+power off. For the supervised powered run use
+`npx tsx scripts/run-tracking-bench.ts --attended guardian-bench-run`.
+The script disarms between trials and aborts on telemetry loss or travel
+outside the test window. Restore the normal LAN bridge to use the headset.
 
 With motor power disconnected, verify startup disarmed, command direction,
 release to zero duty and explicit disarm. Scope or meter the driver input

@@ -94,7 +94,15 @@ namespace Guardian.XR
             {
                 bool commanding = xr && (contentAnchor.IsDragging || xrRig.GripHeld);
                 bool headValid = xr && xrRig.HeadTracked;
-                contentAnchor.Tick(dt, xr, commanding, xrRig != null ? xrRig.head : null, headValid);
+                if (xr && xrRig.XPressedThisFrame && !commanding)
+                {
+                    StopCommanding();
+                    contentAnchor.PlaceInView();
+                }
+                Vector3? pointing = xr && xrRig.TryGetPointerRay(out Ray controllerRay)
+                    ? controllerRay.direction : (Vector3?)null;
+                contentAnchor.Tick(dt, xr, commanding, xrRig != null ? xrRig.head : null,
+                                   headValid, xr && xrRig.FloorOriginApplied, pointing);
             }
             bool dragging = xr && UpdateSceneDrag();
             if (!dragging)
@@ -202,6 +210,11 @@ namespace Guardian.XR
             if (Pressed(Key.Digit2) || Pressed(Key.Numpad2)) SendPreset(2);
             if (Pressed(Key.Digit3) || Pressed(Key.Numpad3)) SendPreset(3);
             if (Pressed(Key.Digit4) || Pressed(Key.Numpad4)) SendPreset(4);
+            if (Pressed(Key.Digit5) || Pressed(Key.Numpad5)) SendPreset(5);
+            if (Pressed(Key.Digit6) || Pressed(Key.Numpad6)) SendPreset(6);
+            if (Pressed(Key.Digit7) || Pressed(Key.Numpad7)) SendPreset(7);
+            if (Pressed(Key.Digit8) || Pressed(Key.Numpad8)) SendPreset(8);
+            if (Pressed(Key.Digit9) || Pressed(Key.Numpad9)) SendPreset(9);
         }
 
         private void SendPreset(int index)
@@ -409,11 +422,7 @@ namespace Guardian.XR
         private void OnApplicationFocus(bool focus)
         {
             appFocused = focus;
-            if (focus)
-            {
-                if (contentAnchor != null) contentAnchor.RequestOnFocus();
-                return;
-            }
+            if (focus) return;
             EndSceneDrag();
             // A window or headset app that is not in front must not keep commanding motion.
             holdToCommand = false;

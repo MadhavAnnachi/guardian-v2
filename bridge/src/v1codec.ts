@@ -14,6 +14,7 @@ export const FLAG_SUPERVISOR_DOWN = 0x2;
 export const FLAG_PICO_PASSIVE = 0x4;
 export const FLAG_PICO_MOTOR = 0x8;
 export const MOTOR_TRAJECTORY_MARKER = -1;
+export const MOTOR_DELAY_MARKER = -2;
 export const FLAG_PICO_INHIBITED = 0x10;
 
 export type ArmState = "ARMED" | "FADING" | "DISARMED";

@@ -479,14 +479,16 @@ namespace Guardian.XR.Editor
             buttons.Add(arm);
             buttons.Add(disarm);
 
-            string[] labels = { "Nominal", "+100 ms", "+200 ms", "+300 ms", "Dropout" };
-            string[] actions = { "preset:healthy", "preset:delay_100ms", "preset:delay_200ms", "preset:delay_300ms", "preset:dropout" };
-            var segments = new PanelButton[5];
-            float origin = -74f;
-            for (int i = 0; i < 5; i++)
+            string[] presets = { "healthy", "delay_20ms", "delay_50ms", "delay_70ms", "delay_90ms",
+                "delay_100ms", "delay_120ms", "delay_200ms", "delay_300ms", "dropout" };
+            var segments = new PanelButton[presets.Length];
+            for (int i = 0; i < presets.Length; i++)
             {
-                float x = origin + 38f + i * 76f;
-                segments[i] = UiFactory.Button(canvas, labels[i], actions[i], PanelButton.Kind.Segment, labels[i], UiFactory.InterMedium, 12f, x, 1f, 76f, 44f);
+                string label = ConsoleModel.ScenarioName(presets[i]);
+                float x = -36f + (i % 5) * 76f;
+                float y = i < 5 ? 20f : -19f;
+                segments[i] = UiFactory.Button(canvas, label, "preset:" + presets[i], PanelButton.Kind.Segment,
+                    label, UiFactory.InterMedium, 12f, x, y, 74f, 37f);
                 buttons.Add(segments[i]);
             }
             hud.segments = segments;
@@ -494,7 +496,7 @@ namespace Guardian.XR.Editor
             PanelButton move = UiFactory.Button(canvas, "Move", "move", PanelButton.Kind.Utility, "MOVE", UiFactory.InterSemiBold, 12f, 354f, 1f, 60f, 44f);
             buttons.Add(move);
 
-            hud.toastText = UiFactory.Text(canvas, "Toast", "", UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -366f, -48f, 720f, 20f, 0f, false, Left);
+            hud.toastText = UiFactory.Text(canvas, "Toast", "", UiFactory.InterMedium, 13f, ConsoleTheme.TextSecondary, TextAlignmentOptions.MidlineLeft, -366f, -57f, 720f, 20f, 0f, false, Left);
             hud.toastText.color = ConsoleTheme.Hex("#8A9AA8", 0f);
         }
 

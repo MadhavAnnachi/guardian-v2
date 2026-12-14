@@ -43,7 +43,8 @@ namespace Guardian.Core
         public const int DefaultPort = 47471;
 
         public static readonly string[] Sources = { "QNX_LIVE_SIM", "QNX_LIVE_PHYSICAL", "V1_COMPAT", "OFFLINE_MOCK", "DISCONNECTED" };
-        public static readonly string[] FaultPresets = { "healthy", "delay_100ms", "delay_200ms", "delay_300ms", "dropout" };
+        public static readonly string[] FaultPresets = { "healthy", "delay_100ms", "delay_200ms", "delay_300ms", "dropout",
+            "delay_20ms", "delay_50ms", "delay_70ms", "delay_90ms", "delay_120ms" };
 
         // ---------- outgoing ----------
 

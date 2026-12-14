@@ -31,6 +31,12 @@ int main(void) {
     assert(trajectory.velocity < 0.19 && trajectory.depth <= 0.38);
   }
   assert(fabs(trajectory.depth - 0.38) < 1e-6 && trajectory.velocity == 0);
+  trajectory = (guardian_trajectory_t){0};
+  for (int i = 0; i < 60; ++i) {
+    guardian_trajectory_step_scaled(&trajectory, 0.2, 0.6, -0.255f, dt, 0.25);
+    assert(trajectory.velocity <= 0.0800001);
+  }
+  assert(trajectory.velocity > 0 && trajectory.depth < 0.26);
   puts("ok: bounded trajectory, slower contact, immediate cancellation and fresh re-anchor");
   return 0;
 }

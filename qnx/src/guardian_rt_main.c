@@ -1,6 +1,7 @@
 #include "guardian_ipc.h"
 #include "guardian_msg.h"
 #include "guardian_pico.h"
+#include "guardian_policy.h"
 #include "guardian_time.h"
 #include "guardian_trajectory.h"
 #include "guardian_udp.h"
@@ -22,7 +23,7 @@
  * --lab    laptop spring-damper simulator over UDP (default port 47470).
  *          Contact force comes from the lab; information age is measured
  *          from the echoed stamp. Re-arm and disarm only happen when the
- *          operator asks from the dashboard (token change). Runs until
+ *          operator asks from GuardianXR (token change). Runs until
  *          killed unless --seconds is given.
  */
 
@@ -174,6 +175,8 @@ int main(int argc, char **argv) {
   int64_t motor_armed_at_ns = 0;
   guardian_trajectory_t motor_trajectory = {0};
   int64_t last_motor_tick_ns = 0;
+  const guardian_config_t policy = guardian_default_config();
+  struct { uint32_t sequence; int64_t stamp; } heartbeat[128] = {{0, 0}};
 
   guardian_udp_response_t latest;
   memset(&latest, 0, sizeof(latest));
@@ -220,13 +223,14 @@ int main(int argc, char **argv) {
     float force = 0.0f;
     int64_t echo_ns = now;
     int has_fresh = 0;
+    int delayed_motor = 0;
 
     if (pico_device) angle = guardian_pico_position(&pico, now);
     if (pico_device && !pico_motor) {
       has_fresh = isfinite(angle);
     } else if (lab) {
       guardian_udp_response_t r;
-      const int got = guardian_udp_poll_response(&udp, session, &r);
+      const int got = guardian_udp_poll_response(&udp, session, pico_motor, &r);
       if (got > 0) {
         if (!have_response) {
           /* Adopt the lab's current tokens: connecting is not a re-arm. */
@@ -234,7 +238,9 @@ int main(int argc, char **argv) {
           disarm_token = r.disarm_token;
           fprintf(stderr, "[rt] lab responding (rearm_token=%u)\n", rearm_token);
         }
-        if (!have_response || r.echo_generated_at_ns >= latest.echo_generated_at_ns) {
+        const uint32_t delta = r.sequence - latest.sequence;
+        if (!have_response || (pico_motor ? delta > 0 && delta < 0x80000000u
+                                          : r.echo_generated_at_ns >= latest.echo_generated_at_ns)) {
           latest = r;
         }
         have_response = 1;
@@ -246,11 +252,19 @@ int main(int argc, char **argv) {
         force = latest.contact_force;
         echo_ns = latest.echo_generated_at_ns;
         if (!pico_motor) angle = latest.paddle_angle;
-        has_fresh = !pico_motor || (pico.ready && isfinite(angle) && now >= echo_ns && now - echo_ns <= 80000000LL);
-        if (pico_motor && (!isfinite(force) ||
-                           latest.wall_position != GUARDIAN_MOTOR_TRAJECTORY_MARKER ||
-                           !isfinite(latest.paddle_angle) || latest.paddle_angle < 0 ||
-                           latest.paddle_angle > 1)) has_fresh = 0;
+        has_fresh = !pico_motor;
+        if (pico_motor) {
+          delayed_motor = latest.wall_position == GUARDIAN_MOTOR_DELAY_MARKER;
+          const size_t slot = latest.sequence % 128;
+          const int64_t beat = heartbeat[slot].stamp;
+          const int live_heartbeat = heartbeat[slot].sequence == latest.sequence &&
+                                     beat > 0 && now >= beat && now - beat <= 80000000LL;
+          const int valid_mode = delayed_motor || latest.wall_position == GUARDIAN_MOTOR_TRAJECTORY_MARKER;
+          has_fresh = live_heartbeat && pico.ready && isfinite(angle) && valid_mode &&
+                      echo_ns > 0 && echo_ns <= beat && (delayed_motor || now - echo_ns <= 80000000LL) &&
+                      isfinite(force) && fabsf(force) <= 2.041f &&
+                      isfinite(latest.paddle_angle) && latest.paddle_angle >= 0 && latest.paddle_angle <= 1;
+        }
       }
     } else {
       /* Hold neutral 0.4s, sweep into wall, retreat after 4s. */
@@ -298,9 +312,12 @@ int main(int argc, char **argv) {
     if (pico_motor) {
       const double elapsed = last_motor_tick_ns ? (double)(now - last_motor_tick_ns) / 1e9 : dt;
       last_motor_tick_ns = now;
-      requested = guardian_trajectory_step(&motor_trajectory, 1.0 - angle,
-                                           latest.paddle_angle,
-                                           armed && pico.armed && has_fresh ? requested : 0.0f, elapsed);
+      const double authority = delayed_motor
+          ? guardian_authority_from_age((double)(now - echo_ns) / 1e9, policy.t_fade_s, policy.t_off_s)
+          : 1.0;
+      requested = guardian_trajectory_step_scaled(&motor_trajectory, 1.0 - angle, latest.paddle_angle,
+                                                   armed && pico.armed && has_fresh ? requested : 0.0f,
+                                                   elapsed, authority);
     }
 
     if (controller_alive) {
@@ -316,6 +333,7 @@ int main(int argc, char **argv) {
       cmd.requested_duty = requested;
       cmd.has_fresh_packet = (uint8_t)has_fresh;
       cmd.controller_alive = 1;
+      cmd.trajectory_speed_scaled = (uint8_t)delayed_motor;
 
       guardian_status_msg_t status;
       size_t n = 0;
@@ -335,7 +353,8 @@ int main(int argc, char **argv) {
       }
 
       if (pico_motor && tick % (hz / 50) == 0) {
-        if (armed && rc == 0 && has_fresh && last_status.arm_state == GUARDIAN_ARMED &&
+        if (armed && rc == 0 && has_fresh && (last_status.arm_state == GUARDIAN_ARMED ||
+             (delayed_motor && last_status.arm_state == GUARDIAN_FADING)) &&
             (pico.armed || now - motor_armed_at_ns < 80000000LL)) {
           const int duty = pico.armed && requested * last_status.applied_duty > 0
                                ? (int)(last_status.applied_duty * 1000) : 0;
@@ -378,6 +397,10 @@ int main(int argc, char **argv) {
         const int show_age = pico_motor ? have_response && now >= echo_ns : !pico_device && has_fresh;
         req.info_age_ms = show_age ? (float)((double)(now - echo_ns) / 1e6) : -1.0f;
         req.paddle_angle = (float)angle;
+        if (pico_motor) {
+          heartbeat[seq % 128].sequence = seq;
+          heartbeat[seq % 128].stamp = now;
+        }
         guardian_udp_send_request(&udp, &req);
         if (tick % hz == 0) {
           printf(

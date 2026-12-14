@@ -119,3 +119,6 @@ bin/qnx/guardian_rt: $(SRC_COMMON) $(SRC_QNX_IPC) $(SRC_RT) | bin/qnx
 
 clean:
 	rm -rf bin /tmp/guardian_supervisor.sock /tmp/guardian_supervisor.pid /tmp/guardian_supervisor.log
+
+bin/bench_tracking: src/guardian_trajectory.c src/guardian_policy.c tests/bench_tracking.c include/guardian_trajectory.h | bin
+	$(CC) $(CFLAGS) -o $@ src/guardian_trajectory.c src/guardian_policy.c tests/bench_tracking.c $(LDFLAGS)

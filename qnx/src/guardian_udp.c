@@ -69,6 +69,7 @@ int guardian_udp_send_request(guardian_udp_t *u, const guardian_udp_request_t *r
 int guardian_udp_poll_response(
     guardian_udp_t *u,
     uint32_t session_id,
+    int prefer_sequence,
     guardian_udp_response_t *out) {
   int got = 0;
   /* A Wi-Fi stall can release hundreds of queued datagrams at once. Drain the
@@ -86,8 +87,10 @@ int guardian_udp_poll_response(
         r.session_id != session_id) {
       continue;
     }
-    /* Keep the newest echo; reordered datagrams must not roll age back. */
-    if (got == 0 || r.echo_generated_at_ns >= out->echo_generated_at_ns) {
+    /* Motor replies keep the latest live sequence even when the command is delayed. */
+    const uint32_t delta = got ? r.sequence - out->sequence : 0;
+    if (got == 0 || (prefer_sequence ? delta > 0 && delta < 0x80000000u
+                                     : r.echo_generated_at_ns >= out->echo_generated_at_ns)) {
       *out = r;
     }
     got += 1;

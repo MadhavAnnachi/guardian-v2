@@ -52,7 +52,8 @@ typedef struct guardian_command_msg {
   float requested_duty;        /* [-1, 1] */
   uint8_t has_fresh_packet;
   uint8_t controller_alive;
-  uint8_t _pad[2];
+  uint8_t trajectory_speed_scaled; /* motor bench applies authority to speed */
+  uint8_t _pad;
 } guardian_command_msg_t;
 
 typedef struct guardian_status_msg {

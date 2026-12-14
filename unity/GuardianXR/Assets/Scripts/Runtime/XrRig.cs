@@ -23,9 +23,12 @@ namespace Guardian.XR
         private bool gripHeld;
         private bool selectWasDown;
         private bool bWasDown;
+        private bool xWasDown = true;
         private Vector3 rightLocalPosition;
 
         public bool XrActive { get { return XRSettings.isDeviceActive; } }
+        public bool FloorOriginApplied => originApplied;
+        public bool XPressedThisFrame { get; private set; }
         public bool HeadTracked { get; private set; }
         public bool RightTracked { get; private set; }
         public bool GripHeld { get { return gripHeld; } }
@@ -55,6 +58,7 @@ namespace Guardian.XR
         private void Update()
         {
             SelectPressedThisFrame = false;
+            XPressedThisFrame = false;
             RightTriggerPressedThisFrame = false;
             RightTriggerHeld = false;
             BPressedThisFrame = false;
@@ -65,6 +69,7 @@ namespace Guardian.XR
                 rightHand.gameObject.SetActive(XrActive);
             if (!XrActive)
             {
+                xWasDown = true;
                 HeadTracked = false;
                 triggerWasDown = true;
                 selectWasDown = true;
@@ -73,6 +78,11 @@ namespace Guardian.XR
             }
             HeadTracked = TryApplyNode(XRNode.CenterEye, head) || TryApplyNode(XRNode.Head, head);
             ReadRightHand();
+            InputDevice left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            bool leftAvailable = left.isValid && (!left.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || tracked);
+            bool xDown = !leftAvailable || (left.TryGetFeatureValue(CommonUsages.primaryButton, out bool x) && x);
+            XPressedThisFrame = leftAvailable && xDown && !xWasDown;
+            xWasDown = xDown;
         }
 
         private bool TryFloorOrigin()

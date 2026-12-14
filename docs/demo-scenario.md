@@ -19,8 +19,8 @@ disarms. Unity is only the operator console; QNX keeps actuator authority.
 - **Probe:** depth gauge (commanded marker, actual bar, tissue surface),
   indentation, commanded depth, estimated tissue load from the lab model,
   probe position as a percentage of travel, motor duty.
-- **Control dock:** Arm, Disarm, network scenario (Nominal, +100, +200,
-  +300 ms, Dropout), Recenter.
+- **Control dock:** Arm, Disarm, network scenario (Nominal, +20, +50, +70, +90,
+  +100, +120, +200, +300 ms, Dropout), Move.
 
 Everything shown comes from bridge telemetry. Stale (>1 s) or disconnected
 telemetry hides the probe and blanks every value. Nothing is smoothed.

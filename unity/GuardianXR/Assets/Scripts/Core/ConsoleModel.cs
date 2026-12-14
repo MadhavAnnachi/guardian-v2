@@ -96,6 +96,11 @@ namespace Guardian.Core
         public static string ScenarioName(string preset)
         {
             if (preset == "healthy") return "Nominal";
+            if (preset == "delay_20ms") return "+20 ms";
+            if (preset == "delay_50ms") return "+50 ms";
+            if (preset == "delay_70ms") return "+70 ms";
+            if (preset == "delay_90ms") return "+90 ms";
+            if (preset == "delay_120ms") return "+120 ms";
             if (preset == "delay_100ms") return "+100 ms";
             if (preset == "delay_200ms") return "+200 ms";
             if (preset == "delay_300ms") return "+300 ms";

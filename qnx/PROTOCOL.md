@@ -25,12 +25,12 @@ Packed little-endian structs, `version = 1`.
 
 Fields: `session_id`, `sequence`, `generated_at_ns`, `echo_generated_at_ns`, `requested_duty` / `applied_duty`, `arm_state`, `fault`.
 
-## UDP laptop link (`include/guardian_udp.h`, `src/lib/pi-link.ts`)
+## UDP laptop link (`include/guardian_udp.h`, `../bridge/src/v1codec.ts`)
 
 `guardian_rt --lab <laptop-ip>[:47470]` talks to the lab's spring-damper
 simulator (`scripts/run_pi.sh` also takes `--host`, `--cable` = 10.47.0.1 for the
-direct Ethernet cable, or `GUARDIAN_HOST`). One UDP port (47470). The lab binds it only when "Use Raspberry Pi"
-is on; the dashboard itself stays on 127.0.0.1:4747. Packed little-endian.
+direct Ethernet cable, or `GUARDIAN_HOST`). The laptop bridge in v1 mode
+listens on UDP 47470. Packed little-endian.
 
 | Datagram | Direction | Bytes | Fields |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ The bridge does not send `GUR1` responses to passive reports.
   when responses stop the supervisor sees real age growth → fade → disarm.
 - Scripted faults (dropout, 300 ms delay, stale session) are applied by the
   lab simulator to the responses, so they reach the real Pi supervisor.
-- Re-arm / disarm from the dashboard bump a token in every response; rt turns a
+- Re-arm / disarm from GuardianXR bump a token in every response; rt turns a
   token change into a `REARM` (with real age and duty) or `DISARM` IPC message.
   rt adopts the tokens it first sees, so connecting is never a re-arm, and a
   restarted rt gets a new session that stays disarmed until re-armed.
@@ -70,7 +70,12 @@ STAT <session> <seq> <angle_raw> <angle_norm> <duty> <armed> <fault>\n
 
 For the Quest motor bench, `GUQ1` flag `0x8` selects measured travel and
 position control. The motor-mode `GUR1` uses `wall_position = -1` to
-identify this mode. Its `paddle_angle` carries the requested normalized depth,
+identify nominal motor mode. In an intentional delay preset, `wall_position = -2`
+and the response sequence echoes the live request while the command timestamp
+is delayed. QNX validates the live sequence against its own recent request
+timestamps with the 80 ms cutoff and applies the 80–250 ms authority policy
+to trajectory speed for delayed commands. The supervisor separately caps
+authorized breakaway PWM. Its `paddle_angle` carries the requested normalized depth,
 and `contact_force` carries the signed duty bound in the existing wire units.
 A zero bound cancels the trajectory. With fresh data, `guardian_rt` advances
 a speed- and acceleration-limited depth trajectory and requests bounded duty
@@ -103,5 +108,5 @@ reported by the Pico. The bench serial link is separate from the passive
 
 ## Implementations
 
-- TypeScript host lab: `src/lib/protocol.ts`, `src/lib/supervisor.ts`
+- TypeScript bridge and simulated lab: `../bridge/src/v1codec.ts`, `../bridge/src/lab.ts`
 - C policy (QNX + Linux): `qnx/src/guardian_policy.c`

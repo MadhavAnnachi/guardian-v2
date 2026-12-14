@@ -276,7 +276,7 @@ test("motor startup waits for Pico output and ramps without delaying a stop", ()
   assert.equal(step(249, halfway), 0);
 });
 
-test("powered QNX fault presets delay original echoes, suppress drive, and retain explicit disarm", () => {
+test("motor presets delay commands while keeping the heartbeat and stop current", () => {
   for (const [preset, delay] of [["delay_100ms", 100], ["delay_200ms", 200], ["delay_300ms", 300]] as const) {
     const lab = new LabCore();
     const pi = new MockPi(0x1001);
@@ -289,12 +289,25 @@ test("powered QNX fault presets delay original echoes, suppress drive, and retai
     assert.ok(step(103)!.contactForce < 0);
     lab.setPreset(preset);
     assert.equal(lab.operatorTarget, null);
-    assert.equal(step(110), null);
-    assert.equal(step(110 + delay - 1), null);
-    const delayed = step(110 + delay)!;
-    assert.equal(delayed.echoGeneratedAtNs, 110_000_000n);
-    assert.equal(delayed.contactForce, 0);
-    assert.equal(lab.requestRearm(110 + delay).ok, false);
+    const priming = step(110)!;
+    assert.equal(priming.contactForce, 0);
+    lab.setTarget(0.2, true, 111);
+    lab.setTarget(0.8, true, 211);
+    const drive = step(212)!;
+    for (let time = 261; time + 1 < 212 + delay; time += 50) {
+      lab.setTarget(0.8, true, time);
+      step(time + 1);
+    }
+    lab.setTarget(0.8, true, 211 + delay);
+    const delayed = step(212 + delay)!;
+    assert.equal(delayed.echoGeneratedAtNs, 212_000_000n);
+    assert.notEqual(delayed.sequence, drive.sequence);
+    assert.ok(delayed.contactForce < 0);
+    assert.equal(lab.requestRearm(212 + delay).ok, false);
+    lab.clearTarget();
+    const released = step(213 + delay)!;
+    assert.equal(released.echoGeneratedAtNs, delayed.echoGeneratedAtNs);
+    assert.equal(released.contactForce, 0);
 
     lab.setPreset("dropout");
     assert.equal(step(600), null);

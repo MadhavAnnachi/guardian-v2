@@ -21,6 +21,6 @@
     {"raw": "{\"version\":2,\"type\":\"target\",\"session\":\"op-1\",\"seq\":1,\"target_mode\":\"position_norm\",\"target\":1e999,\"enabled\":true}", "reason": "target must be a finite number"},
     {"raw": "{\"version\":2,\"type\":\"target\",\"session\":\"op-1\",\"seq\":1,\"target_mode\":\"velocity\",\"target\":0.5,\"enabled\":true}", "reason": "target_mode must be 'position_norm'"},
     {"raw": "{\"version\":2,\"type\":\"target\",\"session\":\"op-1\",\"seq\":1,\"target_mode\":\"position_norm\",\"target\":0.5,\"enabled\":1}", "reason": "enabled must be boolean"},
-    {"raw": "{\"version\":2,\"type\":\"set_fault_preset\",\"session\":\"op-1\",\"seq\":1,\"preset\":\"delay_999ms\"}", "reason": "preset must be one of healthy, delay_100ms, delay_200ms, delay_300ms, dropout"}
+    {"raw": "{\"version\":2,\"type\":\"set_fault_preset\",\"session\":\"op-1\",\"seq\":1,\"preset\":\"delay_999ms\"}", "reason": "preset must be one of healthy, delay_100ms, delay_200ms, delay_300ms, delay_20ms, delay_50ms, delay_70ms, delay_90ms, delay_120ms, dropout"}
   ]
 }

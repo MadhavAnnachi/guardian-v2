@@ -3,6 +3,7 @@ import {
   FLAG_PICO_PASSIVE,
   FLAG_PICO_MOTOR,
   MOTOR_TRAJECTORY_MARKER,
+  MOTOR_DELAY_MARKER,
   FLAG_PICO_INHIBITED,
   sequenceAfter,
   type Guq1,
@@ -10,7 +11,7 @@ import {
 } from "./v1codec.ts";
 
 /**
- * Laptop "lab" role from Guardian v1 (src/lib/runtime.ts + remote-sim.ts),
+ * Laptop lab role from Guardian v1,
  * re-hosted for v2: the operator's bounded target sets the paddle angle the lab
  * owns (FLAG_ANGLE_FROM_LAB: no encoder yet), the lab computes spring-damper
  * contact force, and scripted network faults are applied to GUR1 responses so
@@ -22,12 +23,23 @@ export const FAULT_PRESETS = [
   "delay_100ms",
   "delay_200ms",
   "delay_300ms",
+  "delay_20ms",
+  "delay_50ms",
+  "delay_70ms",
+  "delay_90ms",
+  "delay_120ms",
   "dropout",
 ] as const;
 export type FaultPreset = (typeof FAULT_PRESETS)[number];
 
 export function presetDelayMs(p: FaultPreset): number {
   switch (p) {
+    case "delay_20ms": return 20;
+    case "delay_50ms": return 50;
+    case "delay_70ms": return 70;
+    case "delay_90ms": return 90;
+    case "delay_120ms": return 120;
+
     case "delay_100ms":
       return 100;
     case "delay_200ms":
@@ -39,7 +51,7 @@ export function presetDelayMs(p: FaultPreset): number {
   }
 }
 
-/** Plant constants: v1 DEFAULT_CONFIG (src/lib/protocol.ts). */
+/** Plant constants inherited from the v1 simulator. */
 export const LAB_CONFIG = {
   wallStiffness: 18,
   wallDamping: 0.35,
@@ -96,6 +108,7 @@ export class LabCore {
   private lastForce = 0;
   private motorVelocity = 0;
   private motorDisarmPending = false;
+  private motorDelayed: Gur1 | null = null;
   private queue: { deliverAtMs: number; res: Omit<Gur1, "rearmToken" | "disarmToken"> }[] = [];
 
   preset: FaultPreset = "healthy";
@@ -115,7 +128,7 @@ export class LabCore {
   setTarget(positionNorm: number, enabled: boolean, nowMs: number): void {
     const req = this.latest?.req;
     if (req && (req.flags & FLAG_PICO_MOTOR)) {
-      if (!enabled || this.preset !== "healthy" || !this.linkLive(nowMs) || !Number.isFinite(req.paddleAngle)) {
+      if (!enabled || !this.linkLive(nowMs) || !Number.isFinite(req.paddleAngle)) {
         this.clearTarget();
         return;
       }
@@ -144,6 +157,10 @@ export class LabCore {
 
   /** Operator released / lost: stop motion requests; angle holds. */
   clearTarget(): void {
+    if (this.motorClutch) {
+      for (const entry of this.queue) entry.res.contactForce = 0;
+      if (this.motorDelayed) this.motorDelayed.contactForce = 0;
+    }
     this.target = null;
     this.motorClutch = null;
   }
@@ -160,11 +177,12 @@ export class LabCore {
     return this.lastForce;
   }
 
-  /** Applies to responses generated from now on; already-queued ones keep their delay (v1 remote-sim). */
+  /** Applies to responses generated from now on; already-queued ones keep their delay. */
   setPreset(p: FaultPreset): void {
     if (this.latest && (this.latest.req.flags & FLAG_PICO_MOTOR) && p !== this.preset) {
       this.clearTarget();
       this.queue = [];
+      this.motorDelayed = null;
       if (p === "healthy") this.requestDisarm();
     }
     this.preset = p;
@@ -280,6 +298,7 @@ export class LabCore {
       if (req.flags & FLAG_PICO_MOTOR) {
         this.clearTarget();
         this.queue = [];
+        this.motorDelayed = null;
       }
     }
     const previous = this.latest?.req;
@@ -297,17 +316,13 @@ export class LabCore {
       if (this.motorDisarmPending) {
         // An explicit stop must still reach the Pi during a fault demo.
         this.motorDisarmPending = false;
+        this.queue = [];
+        this.motorDelayed = null;
         return {
           sessionId: req.sessionId, sequence: req.sequence, echoGeneratedAtNs: req.generatedAtNs,
           rearmToken: this.rearmToken, disarmToken: this.disarmToken,
           contactForce: 0, paddleAngle: 0.5, wallPosition: MOTOR_TRAJECTORY_MARKER,
         };
-      }
-      if (this.preset !== "healthy") {
-        return this.scheduleResponse(nowMs, {
-          sessionId: req.sessionId, sequence: req.sequence, echoGeneratedAtNs: req.generatedAtNs,
-          contactForce: 0, paddleAngle: 0.5, wallPosition: MOTOR_TRAJECTORY_MARKER,
-        });
       }
       if (this.target && nowMs - this.target.atMs > 120) {
         this.clearTarget();
@@ -381,10 +396,24 @@ export class LabCore {
           clutch.pwmStartedAt = null;
         }
       }
-      return {
+      const response = {
         sessionId: req.sessionId, sequence: req.sequence, echoGeneratedAtNs: req.generatedAtNs,
         rearmToken: this.rearmToken, disarmToken: this.disarmToken,
         contactForce: force, paddleAngle: targetDepth, wallPosition: MOTOR_TRAJECTORY_MARKER,
+      };
+      if (this.preset === "healthy") return response;
+      if (this.preset === "dropout") return null;
+
+      const due = this.scheduleResponse(nowMs, response);
+      // At 100 Hz, timer jitter may leave a tick with no newly due command.
+      // Refresh the heartbeat while retaining the command's original age.
+      const delayed = this.motorDelayed = due ?? this.motorDelayed;
+      if (!delayed) return { ...response, contactForce: 0 }; // priming: fresh heartbeat, stationary
+      // The sequence echoes the current heartbeat. Only the command stamp and
+      // target are delayed. A current release or reversal gates off old drive.
+      return {
+        ...delayed, sequence: req.sequence, wallPosition: MOTOR_DELAY_MARKER,
+        contactForce: Math.sign(force) === Math.sign(delayed.contactForce) ? delayed.contactForce : 0,
       };
     }
 

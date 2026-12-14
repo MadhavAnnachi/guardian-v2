@@ -77,5 +77,25 @@ int main(void) {
       "rearm accepts fresh neutral",
       guardian_try_rearm(&st, 0.01f, 1, 0.01, &cfg) == 1);
 
+  guardian_supervisor_reset(&st);
+  guardian_try_rearm(&st, 0.0f, 1, 0.01, &cfg);
+  cmd.hdr.sequence = 20;
+  cmd.trajectory_speed_scaled = 1;
+  cmd.requested_duty = 0.30f;
+  cmd.echo_generated_at_ns = 2800000000LL;
+  for (int i = 0; i < 4; ++i) {
+    cmd.hdr.sequence++;
+    status = guardian_supervise(&st, &cmd, 3000000000LL, &cfg, 0);
+  }
+  expect_true("motor +200 ms remains in FADING", status.arm_state == GUARDIAN_FADING);
+  expect_near("motor fade preserves bounded breakaway duty", status.applied_duty, 0.255f, 1e-6f);
+  cmd.hdr.sequence++;
+  status = guardian_supervise(&st, &cmd, 3050000000LL, &cfg, 0);
+  expect_true("motor age at cutoff disarms", status.arm_state == GUARDIAN_DISARMED && !st.armed_latch);
+  cmd.echo_generated_at_ns = 3050000000LL;
+  cmd.hdr.sequence++;
+  status = guardian_supervise(&st, &cmd, 3060000000LL, &cfg, 0);
+  expect_true("fresh motor reply cannot re-arm", status.arm_state == GUARDIAN_DISARMED);
+
   return failures ? 1 : 0;
 }

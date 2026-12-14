@@ -2,7 +2,7 @@
 #define GUARDIAN_UDP_H
 
 /*
- * UDP link between guardian_rt (Pi) and the laptop simulator / dashboard.
+ * UDP link between guardian_rt (Pi) and the laptop bridge.
  *
  * One datagram each way per control tick. Packed little-endian.
  *   rt -> lab: guardian_udp_request_t  ("GUQ1", 52 bytes)
@@ -28,6 +28,7 @@ extern "C" {
 
 #define GUARDIAN_UDP_FLAG_PICO_PASSIVE 0x4u /* passive normalized angle; NaN if unavailable */
 
+#define GUARDIAN_MOTOR_DELAY_MARKER (-2.0f)
 #define GUARDIAN_MOTOR_TRAJECTORY_MARKER (-1.0f) /* GUR1 wall_position */
 #define GUARDIAN_UDP_FLAG_PICO_MOTOR 0x8u
 #define GUARDIAN_UDP_FLAG_PICO_INHIBITED 0x10u
@@ -79,6 +80,7 @@ int guardian_udp_send_request(guardian_udp_t *u, const guardian_udp_request_t *r
 int guardian_udp_poll_response(
     guardian_udp_t *u,
     uint32_t session_id,
+    int prefer_sequence,
     guardian_udp_response_t *out);
 
 #ifdef __cplusplus

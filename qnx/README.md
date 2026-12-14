@@ -64,14 +64,13 @@ supervisor stderr to a file on /data):
 
 ### Laptop simulator link (UDP 47470)
 
-1. Laptop: in the dashboard click **Use Raspberry Pi**. The lab binds UDP 47470
-   (the dashboard stays on 127.0.0.1:4747). Windows needs an inbound rule for
-   UDP 47470 scoped to the Pi's address.
+1. Laptop: start the bridge in v1 mode as described in the
+   [runbook](../docs/runbook.md#1-bridge). Allow inbound UDP 47470 from the Pi.
 2. Pi: `scripts/run_pi.sh --lab <laptop-ip>:47470` (add `--seconds N` to stop on its own).
    The laptop address can also come from `--host IP[:PORT]`, `--cable` (10.47.0.1)
    or the `GUARDIAN_HOST` environment variable (a value of `cable` means 10.47.0.1);
    `GUARDIAN_PORT` changes the default port.
-3. Click **Explicit re-arm**. Fault presets (dropout, 300 ms delay) act on the
+3. Open GuardianXR and select **Arm**. Fault presets (dropout, 300 ms delay) act on the
    responses, so the real supervisor fades and disarms. Wire format: `PROTOCOL.md`.
 ### Direct Ethernet cable (no shared Wi-Fi, e.g. campus eduroam)
 
@@ -112,7 +111,7 @@ once) and `STALE_INFO` disarms in a `run_pi.sh` run. Seen once on 2026-12-09
 
 The slow pings to the router prove the stall was in the Pi's radio hop (the
 laptop was on Ethernet), and the same lab process and code gave 4 / 8 ms later,
-so the lab (Node event loop, SSE clients) was not the cause. Wi-Fi queues
+so the lab (Node event loop) was not the cause. Wi-Fi queues
 datagrams during a stall and releases them in a burst; the Pi drains the whole
 socket every 4 ms tick (up to 1024 datagrams) and always forwards the newest
 echo, so age recovers on the first tick after the burst. A disarm during the
